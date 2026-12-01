@@ -121,6 +121,58 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias
+            android:name=".IconoPrimavera"
+            android:targetActivity=".MainActivity"
+            android:icon="@drawable/ic_alt_primavera"
+            android:roundIcon="@drawable/ic_alt_primavera"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoVerano"
+            android:targetActivity=".MainActivity"
+            android:icon="@drawable/ic_alt_verano"
+            android:roundIcon="@drawable/ic_alt_verano"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoOtono"
+            android:targetActivity=".MainActivity"
+            android:icon="@drawable/ic_alt_otono"
+            android:roundIcon="@drawable/ic_alt_otono"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconoInvierno"
+            android:targetActivity=".MainActivity"
+            android:icon="@drawable/ic_alt_invierno"
+            android:roundIcon="@drawable/ic_alt_invierno"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <provider
             android:name="androidx.core.content.FileProvider"

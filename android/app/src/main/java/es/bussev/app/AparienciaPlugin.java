@@ -24,7 +24,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  */
 @CapacitorPlugin(name = "BusSevApariencia")
 public class AparienciaPlugin extends Plugin {
-    static final String[] ICONOS = {"Clasico", "Noche", "Azulejo", "Feria", "SemanaSanta", "Giralda", "Verde"};
+    static final String[] ICONOS = {"Clasico", "Noche", "Azulejo", "Feria", "SemanaSanta", "Giralda", "Verde", "Primavera", "Verano", "Otono", "Invierno"};
     static final String[] SONIDOS = {"sistema", "campana", "bocina", "suave", "pitido", "vibrar"};
 
     private ComponentName alias(String n) { return new ComponentName(getContext().getPackageName(), "es.bussev.app.Icono" + n); }
