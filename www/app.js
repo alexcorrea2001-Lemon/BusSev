@@ -654,7 +654,7 @@ const FIESTA = {
   feria: { cosas: ['💃', 'abanico', 'sombrero', '💃', 'castanuelas', 'farolillo'], modo: 'mecer', giro: 30, saludo: '💃 ¡Feliz Feria de Abril!', sub: 'Las lanzaderas al Real salen en los avisos de TUSSAM.' },
   halloween: { cosas: ['murcielago', 'calabaza', 'fantasma', 'murcielago', 'arana', 'calabaza'], modo: 'volar', giro: 20, saludo: '🎃 ¡Feliz Halloween!', sub: 'Cuidado con los murciélagos de la parada…' },
   // Expo 92: los dibujos son del usuario (carpeta /img/expo); no lleva vehículos de fiesta, siempre su autobús
-  expo: { cosas: ['Expo1', 'Expo2', 'Expo3', 'Expo4', 'Expo5', 'Expo6'], img: 'expo', modo: 'caer', giro: 25, saludo: '🌐 Sevilla, Expo 92', sub: 'Vuelve el aire de la Cartuja. La C2 de Cercanías te deja allí.' },
+  expo: { cosas: ['Expo1', 'Expo2', 'Expo3', 'Expo4', 'Expo5', 'Expo6'], img: 'expo', modo: 'caer', giro: 25, monorrail: true, saludo: '🌐 Sevilla, Expo 92', sub: 'Vuelve el aire de la Cartuja. La C2 de Cercanías te deja allí.' },
 };
 /* Días especiales de Navidad. «cruza»: un dibujo grande que cruza la pantalla de vez en cuando (el trineo de
    Papá Noel, los camellos de los Reyes); «fuegos»: fuegos artificiales que estallan aquí y allá. */
@@ -697,6 +697,13 @@ function fiesta(tem, dia = null) {
   // El trineo de Papá Noel y los camellos de los Reyes cruzan por la barra de arriba, por DELANTE (para que se
   // vean bien) pero sin tapar nunca los tiempos ni las paradas; los toques pasan a través.
   const barra = document.querySelector('.topbar');
+  // Expo 92: el carril del monorraíl debajo de la barra, con el tren (el autobús de la Expo) pasando por encima
+  if (f.monorrail && barra) {
+    const c = document.createElement('div');
+    c.id = 'fiesta-cielo'; c.className = 'expo-carril'; c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = '<img class="expo-mono" src="/img/buses/Expo.webp" alt="">';
+    barra.append(c);
+  }
   if (f.cruza && barra) {
     const c = document.createElement('div');
     c.id = 'fiesta-cielo'; c.setAttribute('aria-hidden', 'true');
