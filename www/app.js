@@ -697,11 +697,11 @@ function fiesta(tem, dia = null) {
   // El trineo de Papá Noel y los camellos de los Reyes cruzan por la barra de arriba, por DELANTE (para que se
   // vean bien) pero sin tapar nunca los tiempos ni las paradas; los toques pasan a través.
   const barra = document.querySelector('.topbar');
-  // Expo 92: el carril del monorraíl debajo de la barra, con el tren (el autobús de la Expo) pasando por encima
+  // Expo 92: el monorraíl (el autobús de la Expo) cruza la barra sobre un carril que aparece y se borra con él
   if (f.monorrail && barra) {
     const c = document.createElement('div');
-    c.id = 'fiesta-cielo'; c.className = 'expo-carril'; c.setAttribute('aria-hidden', 'true');
-    c.innerHTML = '<img class="expo-mono" src="/img/buses/Expo.webp" alt="">';
+    c.id = 'fiesta-cielo'; c.setAttribute('aria-hidden', 'true');
+    c.innerHTML = '<i class="mono-via"></i><img class="mono-tren" src="/img/buses/Expo.webp" alt="">';
     barra.append(c);
   }
   if (f.cruza && barra) {

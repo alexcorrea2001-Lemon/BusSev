@@ -1923,15 +1923,19 @@ a.t-acc { text-decoration: none; }
 :root[data-tematica="expo"] .topbar::after { content: none; }
 :root[data-tematica="expo"] .search { background: rgb(255 255 255 / .96); color: #10294a; }
 :root[data-theme="dark"][data-tematica="expo"] .search { background: rgb(4 22 40 / .7); color: #fff; }
-/* Debajo de la barra, el carril del monorraíl; el tren va apoyado ENCIMA del carril y lo cruza de vez en cuando */
-#fiesta-cielo.expo-carril { inset: auto 0 -32px 0; top: auto; height: 32px; z-index: 6;
-  background: url("img/expo-carril.svg") 0 0 / 60px 32px repeat-x; }
-#fiesta-cielo .expo-mono { position: absolute; left: 0; top: 1px; height: 19px; width: auto; will-change: transform;
-  transform: translate3d(-110px, 0, 0); animation: monorrail 18s linear 1s infinite; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
-@keyframes monorrail { 0% { transform: translate3d(-110px, 0, 0); } 55%, 100% { transform: translate3d(calc(100vw + 20px), 0, 0); } }
-html.oculta #fiesta-cielo .expo-mono { animation-play-state: paused; }
-:root.ahorro #fiesta-cielo .expo-mono, .a-quieto #fiesta-cielo .expo-mono { animation: none; transform: translate3d(calc(50vw - 44px), 0, 0); }
-/* Fondo: un azul muy suave arriba, sin manchas de otros colores */
+/* El monorraíl cruza la barra por delante, como el trineo de Papá Noel o los camellos de los Reyes. El carril está
+   quieto y solo se ve alrededor del tren: aparece por delante y se borra por detrás (la máscara se mueve con el tren). */
+#fiesta-cielo .mono-via { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 33px); height: 12px;
+  background: url("img/expo-carril.svg") 0 0 / 60px 12px repeat-x;
+  -webkit-mask: linear-gradient(90deg, transparent 0, #000 40px, #000 190px, transparent 290px) -320px 0 / 290px 100% no-repeat;
+          mask: linear-gradient(90deg, transparent 0, #000 40px, #000 190px, transparent 290px) -320px 0 / 290px 100% no-repeat;
+  animation: mono-via 18s linear 1s infinite; }
+#fiesta-cielo .mono-tren { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 14px); height: 19px; width: auto;
+  transform: translate3d(-260px, 0, 0); will-change: transform; animation: mono-tren 18s linear 1s infinite; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
+@keyframes mono-via { 0% { -webkit-mask-position: -320px 0; mask-position: -320px 0; } 55%, 100% { -webkit-mask-position: calc(100vw + 20px) 0; mask-position: calc(100vw + 20px) 0; } }
+@keyframes mono-tren { 0% { transform: translate3d(-260px, 0, 0); } 55%, 100% { transform: translate3d(calc(100vw + 80px), 0, 0); } }
+html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { animation-play-state: paused; }
+:root.ahorro #fiesta-cielo .mono-via, :root.ahorro #fiesta-cielo .mono-tren { display: none; }
 :root[data-tematica="expo"] main { background: radial-gradient(120% 50% at 50% 0%, rgb(18 114 196 / .14), transparent 70%); }
 :root[data-theme="dark"][data-tematica="expo"] main { background: radial-gradient(120% 50% at 50% 0%, rgb(18 114 196 / .16), transparent 70%); }
 :root[data-tematica="expo"] .saludo-fiesta { background: linear-gradient(120deg, #0a4f8f, #1b86d6); }
