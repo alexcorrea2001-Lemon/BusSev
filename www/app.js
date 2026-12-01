@@ -300,6 +300,8 @@ function resumenPasos(p, ahora) {
   }
   return { primero: p.mins[0], ultimo: p.mins[p.mins.length - 1], sig, cada, acabado: sig == null };
 }
+/* «Hacia» pequeño y apagado, y el destino aparte (en todas las listas) */
+const haciaHTML = (destino) => `<small class="hacia">Hacia</small> <span class="dest">${esc(destino || 'Sin destino')}</span>`;
 /* Próximos autobuses según el horario (para cuando TUSSAM no da tiempos): «29 a las 06:12» */
 function proximosProgramados(codigo, d = new Date(), n = 3) {
   const pasos = pasosParada(codigo, d);
@@ -315,17 +317,6 @@ function proximosProgramados(codigo, d = new Date(), n = 3) {
   }
   return { manana, lista: lista.sort((a, b) => a.m - b.m).slice(0, n) };
 }
-function proximosProgramadosHTML(codigo, lineasElegidas = []) {
-  const r = proximosProgramados(codigo);
-  if (!r) return '';
-  const sel = new Set(lineasElegidas.map((n) => lineaFor(n)?.numero || String(n)));
-  const lista = sel.size ? r.lista.filter((p) => sel.has(p.linea)) : r.lista;
-  if (!lista.length) return '';
-  return `<div class="prog"><p class="small muted">Según el horario oficial, ${r.manana ? 'los primeros de la mañana' : 'los próximos'}:</p><ul>${lista.map((p) => {
-    const l = lineaFor(p.linea);
-    return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color)}<span>hacia ${esc(p.destino)}</span><b>${hhmmDe(p.m)}</b></li>`;
-  }).join('')}</ul></div>`;
-}
 /* Sección «Horario en esta parada» */
 function horarioParadaHTML(codigo, d = new Date()) {
   const pasos = pasosParada(codigo, d);
@@ -338,7 +329,7 @@ function horarioParadaHTML(codigo, d = new Date()) {
     const estado = r.acabado ? '<span class="h-fin">Ya no pasa más hoy</span>'
       : r.sig - ahora > 60 ? `<span>Próximo a las ${hhmmDe(r.sig)}</span>`
         : r.cada ? `<span>Ahora pasa cada ${r.cada} min</span>` : `<span>Próximo a las ${hhmmDe(r.sig)}</span>`;
-    return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color, { href: `#linea-${encodeURIComponent(l?.numero || p.linea)}` })}<div><b>hacia ${esc(p.destino)}</b><span>Primero ${hhmmDe(r.primero)} · último ${ult}</span>${estado}</div></li>`;
+    return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color, { href: `#linea-${encodeURIComponent(l?.numero || p.linea)}` })}<div><b>${haciaHTML(p.destino)}</b><span>Primero ${hhmmDe(r.primero)} · último ${ult}</span>${estado}</div></li>`;
   }).join('');
   return `<details class="card p-horario"><summary><span>🕒 Horario en esta parada</span><small>hoy, ${nombreDia}</small></summary>
     <ul class="h-lista">${filas}</ul>
@@ -347,10 +338,12 @@ function horarioParadaHTML(codigo, d = new Date()) {
 function servicioHoyHTML() {
   const t = tipoDia();
   if (t === 'laborable') return '';
-  const txt = t === 'festivo' ? 'Hoy es festivo: TUSSAM circula con horario de domingos y festivos (menos autobuses de lo normal).'
-    : t === 'domingo' ? 'Hoy es domingo: horario reducido, pasan menos autobuses.'
-      : 'Hoy es sábado: horario de sábado, distinto al de diario.';
-  return `<div class="dia-aviso dia-${t}">📅 <span>${txt}</span></div>`;
+  // Mismo formato que el botón «Ver avisos de TUSSAM»: icono en un círculo, título y una línea debajo
+  const [tit, sub] = t === 'festivo' ? ['Hoy es festivo', 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses']
+    : t === 'domingo' ? ['Horario de domingo', 'Horario reducido: pasan menos autobuses que entre semana']
+      : ['Horario de sábado', 'Distinto al de diario: algunas líneas pasan menos'];
+  const ico = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>';
+  return `<div class="av-boton dia-aviso-v2 dia-${t}"><span class="av-ico av-ico-info">${ico}</span><span class="av-txt"><b>${tit}</b><small>${sub}</small></span></div>`;
 }
 /* Tarjetas con saldo bajo: se enseñan también en Favoritas (debajo de los avisos), no solo como notificación. */
 function tarjetasBajasHTML() {
@@ -722,6 +715,7 @@ function saludoFiestaHTML() {
 }
 darkMQ.addEventListener?.('change', () => { if (settings.theme === 'auto') applyTheme(); });
 const animMs = (ms) => (quieto() ? 0 : ms);
+document.addEventListener('click', (e) => { const a = e.target.closest('a[data-fam]'); if (a) store.set('fam', a.dataset.fam); }, true);
 const vibrar = (ms) => { if (settings.vibrar) navigator.vibrate?.(ms); };
 /* Un toque muy suave al pulsar pestañas y botones (solo con «Vibración» activada en Ajustes) */
 document.addEventListener('click', (e) => {
@@ -1174,14 +1168,56 @@ const ARR_IC = {
   campana: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   sensor: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.5 8.5v7M19.5 8.5v7"/></svg>',
 };
-function boardHTML(tiempos, status, { limit = 99, filtrado = false, codigo = null, vacioExtra = '', fav = false } = {}) {
-  const groups = groupArrivals(tiempos);
-  if (!groups.length) {
-    const msg = status && status !== 'ok'
-      ? 'TUSSAM no está dando tiempos para esta parada ahora mismo. Vuelve a intentarlo en un momento.'
-      : filtrado ? 'Ahora mismo no viene ninguna de las líneas que elegiste para esta parada.' : 'No hay autobuses previstos ahora mismo en esta parada.';
-    return `<div class="board-empty">${msg}</div>${vacioExtra}`;
+const VACIO_IC = {
+  luna: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>',
+  reloj: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  aviso: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6.5v7"/><circle cx="12" cy="17.5" r=".6" fill="currentColor"/></svg>',
+};
+/* Cuando no sale ningún autobús. Se distingue:
+   · tus líneas no vienen, pero otras sí (TUSSAM responde);
+   · ya no hay servicio hoy (según el horario oficial): la luna y los primeros de mañana;
+   · TUSSAM no responde de verdad (de día, con servicio);
+   · TUSSAM responde, pero aún no hay ninguno en camino: cuándo sale el próximo según el horario.
+   «detalle» (dentro de la parada) añade la lista; en Favoritas y en el mapa va en una sola fila. */
+function vacioHTML({ status = 'ok', codigo = null, elegidas = [], otros = [], detalle = false } = {}) {
+  // El horario oficial se carga solo cuando hace falta: la primera vez se pide y se repinta al llegar
+  if (codigo && !window.BUSSEV_HORARIOS) cargarHorarios().then((H) => { if (H) active.rerender?.(); });
+  const prog = codigo && window.BUSSEV_HORARIOS ? proximosProgramados(codigo, new Date(), 8) : null;
+  const sel = new Set((elegidas || []).map((n) => lineaFor(n)?.numero || String(n)));
+  const mias = prog ? (sel.size ? prog.lista.filter((p) => sel.has(p.linea)) : prog.lista).slice(0, 4) : [];
+  const et = (n) => etiquetaLinea(lineaFor(n)?.numero || n);
+  const fila = (icono, titulo, sub, extra = '') => `<div class="vacio"><span class="vacio-ic">${VACIO_IC[icono]}</span><div><b>${titulo}</b><span>${sub}</span></div></div>${extra}`;
+  const lista = (titulo, items) => (items.length ? `<div class="vacio-lista"><p>${titulo}</p><ul>${items.join('')}</ul></div>` : '');
+  const progFila = (p) => { const l = lineaFor(p.linea); return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color)}<span>${haciaHTML(p.destino)}</span><b>${hhmmDe(p.m)}</b></li>`; };
+  const otrosG = groupArrivals(otros);
+  if (otrosG.length) {
+    const sub = mias[0] ? `La ${esc(et(mias[0].linea))} sale a las ${hhmmDe(mias[0].m)} según el horario` : 'Ahora mismo no hay ninguna en camino';
+    if (!detalle) {
+      const vienen = otrosG.slice(0, 3).map((g) => `la ${esc(g.linea)} (${g.buses[0].tiempo_minutos <= 0 ? 'llegando' : `${g.buses[0].tiempo_minutos} min`})`);
+      const txt = vienen.length > 1 ? `${vienen.slice(0, -1).join(', ')} y ${vienen[vienen.length - 1]}` : vienen[0];
+      return fila('reloj', 'No viene ninguna de tus líneas', `Sí ${otrosG.length > 1 ? 'vienen' : 'viene'} ${txt}`);
+    }
+    return fila('reloj', 'No viene ninguna de las líneas elegidas', sub, lista('Sí vienen ahora', otrosG.slice(0, 6).map((g) =>
+      `<li>${badge(g.linea, g.color)}<span>${haciaHTML(g.destino)}</span><b>${g.buses[0].tiempo_minutos <= 0 ? 'Llegando' : `${g.buses[0].tiempo_minutos} min`}</b></li>`)));
   }
+  if (prog?.manana && mias.length) {
+    const primero = hhmmDe(mias[0].m);
+    if (!detalle) return fila('luna', 'Sin servicio ahora', `Primero mañana · <b class="vacio-h">${primero}</b>`);
+    const noct = esHoraNoche() && lineasNocturnas().length ? '<a class="vacio-noct" href="#lineas" data-fam="nocturnas">¿Necesitas moverte ahora? Mira los nocturnos' + ICON.chev + '</a>' : '';
+    return fila('luna', 'Ya no pasan autobuses por aquí', `Hasta mañana. Los primeros salen a las ${primero}.`, lista('Primeros de la mañana', mias.map(progFila)) + noct);
+  }
+  if (status && status !== 'ok') {
+    return fila('aviso', 'No hemos podido ver los tiempos', 'TUSSAM no responde. Se vuelve a intentar solo.', detalle ? lista('Según el horario oficial, los próximos', mias.map(progFila)) : '');
+  }
+  if (mias.length) {
+    const sub = `Según el horario, la ${esc(et(mias[0].linea))} sale a las ${hhmmDe(mias[0].m)}`;
+    return fila('reloj', 'Aún no hay ninguno en camino', sub, detalle ? lista('Según el horario oficial, los próximos', mias.map(progFila)) : '');
+  }
+  return fila('reloj', 'Aún no hay ninguno en camino', 'Ahora mismo no hay autobuses previstos en esta parada');
+}
+function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, otros = [], elegidas = [], detalle = false, campana = false } = {}) {
+  const groups = groupArrivals(tiempos);
+  if (!groups.length) return `<div class="board-vacio">${vacioHTML({ status, codigo, elegidas, otros, detalle })}</div>`;
   const rows = groups.slice(0, limit).map((g) => {
     const first = g.buses[0];
     const next = g.buses[1];
@@ -1194,14 +1230,14 @@ function boardHTML(tiempos, status, { limit = 99, filtrado = false, codigo = nul
     const conAviso = codigo && window.avisos?.find?.(codigo, g.linea, g.destino);
     const conSensor = codigo && window.sensorBus?.es?.(codigo, g.linea, g.destino);
     // Campana: encendida si ya hay aviso; en las favoritas sale siempre, para ponerlo de un toque
-    const bell = conAviso ? `<span class="bell on" title="Aviso activo">${ARR_IC.campana}</span>` : fav && codigo && !conSensor ? `<span class="bell" title="Poner aviso de llegada">${ARR_IC.campana}</span>` : '';
+    const bell = conAviso ? `<span class="bell on" title="Aviso activo">${ARR_IC.campana}</span>` : (fav || campana) && codigo && !conSensor ? `<span class="bell" title="Poner aviso de llegada">${ARR_IC.campana}</span>` : '';
     const vib = conSensor ? `<span class="bell on sensor-mk" title="Modo sensor activo">${ARR_IC.sensor}</span>` : '';
     // Barrita que se llena según se acerca (llena = llegando; vacía = a 20 min o más)
     const lleno = Math.round(Math.max(0.05, Math.min(1, 1 - first.tiempo_minutos / 20)) * 100);
     const barra = fav ? `<i class="arr-bar${first.tiempo_minutos <= 1 ? ' ya' : ''}" aria-hidden="true"><b style="width:${lleno}%"></b></i>` : '';
     return `<li class="arr${codigo ? ' tappable' : ''}" aria-label="${esc(label)}${codigo ? '. Toca para crear un aviso de llegada' : ''}"${av}>
       ${badge(g.linea, g.color)}
-      <div class="arr-dest"><b>${esc(g.destino || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+      <div class="arr-dest"><small class="hacia">Hacia</small><b>${esc(g.destino || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
       <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
     </li>`;
   }).join('');
@@ -1288,7 +1324,7 @@ function stopCardHTML(p, { tiempos, status, distancia, limit = 4, fav = null, or
       ${fav ? '' : ICON.chev}
     </a>${fav ? editar : ''}
     ${fav && settings.avisosTarjetas !== false ? (window.avisosTussam?.favAvisoHTML?.(p.codigo, fav.lineas) || '') : ''}
-    ${tiempos === undefined ? esqueletoTiempos() : boardHTML(filtered, status, { limit, filtrado: !!fav?.lineas?.length, codigo: p.codigo, fav: !!fav })}
+    ${tiempos === undefined ? esqueletoTiempos() : boardHTML(filtered, status, { limit, codigo: p.codigo, fav: !!fav, elegidas: fav?.lineas || [], otros: fav?.lineas?.length ? (tiempos || []).filter((t) => !filtered.includes(t)) : [] })}
     ${fav && settings.voz ? `<div class="card-tools"><button type="button" data-speak="${esc(p.codigo)}">🔊 Escuchar</button></div>` : ''}
   </article>`;
 }
@@ -2347,8 +2383,11 @@ function nocturnasHTML() {
     const fin = horasHoy(l, 1).fin || horasHoy(l, 2).fin;
     return `<a class="row" href="#linea-${esc(l.numero)}">${badge(l.numero, l.color)}<div class="row-main"><b>${esc(l.nombre)}</b><span>${fin ? `Último bus sobre las ${esc(fin)}` : 'Autobús nocturno'}</span></div>${ICON.chev}</a>`;
   }).join('');
-  return `<div class="set-group"><h3>🌙 Autobuses nocturnos</h3><div class="list">${rows}</div><p class="small muted" style="margin:.4rem 0 0">Las líneas Búho circulan de madrugada. Toca una para ver su recorrido y los tiempos.</p></div>`;
+  // Desplegable: cerrado de entrada; si lo abres se queda abierto aunque se repinte Favoritas
+  return `<details class="set-group fav-noche"${nocheAbierta ? ' open' : ''}><summary><span>🌙 Autobuses nocturnos</span><small>${ls.length} ${ls.length === 1 ? 'línea' : 'líneas'}</small></summary><div class="list">${rows}</div><p class="small muted" style="margin:.4rem 0 0">Las líneas Búho circulan de madrugada. Toca una para ver su recorrido y los tiempos.</p></details>`;
 }
+let nocheAbierta = false;
+document.addEventListener('toggle', (e) => { if (e.target.classList?.contains('fav-noche')) nocheAbierta = e.target.open; }, true);
 
 /* Sin conexión: aviso en Favoritas de que los horarios son orientativos, no en tiempo real */
 function offlineHTML() {
@@ -2461,9 +2500,20 @@ views.favoritas = (el) => {
     // Por cercanía, los grupos van en el orden de su parada más cercana (Map conserva el orden de llegada)
     const cards = [...grupos.entries()].sort(([a], [b]) => (porCerca ? 0 : (a ? 1 : 0) - (b ? 1 : 0)))
       .map(([g, fs]) => (g ? `<h2 class="fav-grupo">${esc(g)}</h2>` : '') + fs.map(tarjetaDe).join('')).join('');
-    const marco = `${list.map((f) => f.codigo).join(',')}|${avs.map((a) => a.id + ':' + a.at).join(',')}`;
+    // «Tus avisos» va aparte y se repinta siempre (antes se quedaba fijo hasta reabrir la app)
+    const tusAvisos = avs.length ? `<div class="set-group fav-avisos"><div class="fav-av-cab"><h3>Tus avisos</h3>${avs.length > 1 ? '<button type="button" class="btn ghost sm" data-av-todos>Quitar todos</button>' : ''}</div>
+        <div class="fav-av-lista">${avs.map((a) => {
+          // Anillo: los minutos que le faltan al autobús y cuánto se ha cerrado (lleno = llegando)
+          const falta = Math.max(0, Math.round((a.at + a.antes * 60000 - Date.now()) / 60000));
+          const lleno = Math.round(Math.max(0.04, Math.min(1, 1 - falta / 20)) * 100);
+          return `<div class="fav-av"><span class="fav-av-anillo" style="--p:${lleno}%" aria-label="Le faltan ${falta} minutos"><b>${falta}<small>min</small></b></span>
+            <a class="av-ll-link" href="#parada-${esc(a.codigo)}">${badge(a.linea, lineaFor(a.linea)?.color, { sm: true })}<div style="flex:1;min-width:0"><b>${esc(a.parada)}</b><p class="help">Te aviso a ${a.antes} min · ${new Date(a.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</p></div></a>
+            <button class="fav-av-x" type="button" data-av-del="${a.id}" aria-label="Quitar aviso">${ICON.close}</button></div>`;
+        }).join('')}</div></div>` : '';
+    const marco = list.map((f) => f.codigo).join(',');
     if (el.__marco === marco && $('#fav-cards', el)) {
       setHTML($('#fav-cards', el), cards);
+      setHTML($('#fav-tusav', el), tusAvisos);
       const nb = $('#fav-noche', el); if (nb) setHTML(nb, nocturnasHTML());
       const fb = $('#fav-fiesta', el); if (fb) setHTML(fb, saludoFiestaHTML());
       const sb = $('#fav-saldo', el); if (sb) setHTML(sb, tarjetasBajasHTML());
@@ -2480,26 +2530,15 @@ views.favoritas = (el) => {
       <div id="fav-bajada">${window.bajadaHTML?.() || ''}</div>
       <div id="fav-offline">${offlineHTML()}</div>
       ${servicioHoyHTML()}
-      ${avs.length ? `<div class="set-group fav-avisos"><div class="fav-av-cab"><h3>Tus avisos</h3>${avs.length > 1 ? '<button type="button" class="btn ghost sm" data-av-todos>Quitar todos</button>' : ''}</div>
-        <div class="fav-av-lista">${avs.map((a) => {
-          // Anillo: los minutos que le faltan al autobús y cuánto se ha cerrado (lleno = llegando)
-          const falta = Math.max(0, Math.round((a.at + a.antes * 60000 - Date.now()) / 60000));
-          const lleno = Math.round(Math.max(0.04, Math.min(1, 1 - falta / 20)) * 100);
-          return `<div class="fav-av"><span class="fav-av-anillo" style="--p:${lleno}%" aria-label="Le faltan ${falta} minutos"><b>${falta}<small>min</small></b></span>
-            <a class="av-ll-link" href="#parada-${esc(a.codigo)}">${badge(a.linea, lineaFor(a.linea)?.color, { sm: true })}<div style="flex:1;min-width:0"><b>${esc(a.parada)}</b><p class="help">Te aviso a ${a.antes} min · ${new Date(a.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}</p></div></a>
-            <button class="fav-av-x" type="button" data-av-del="${a.id}" aria-label="Quitar aviso">${ICON.close}</button></div>`;
-        }).join('')}</div></div>` : ''}
+      <div id="fav-tusav">${tusAvisos}</div>
       <div id="fav-fiesta">${saludoFiestaHTML()}</div>
       <div id="fav-noche">${nocturnasHTML()}</div>
       <div id="fav-avisos"></div>
       <div id="fav-saldo">${tarjetasBajasHTML()}</div>
       <div id="fav-caduca">${tarjetasCaducanHTML()}</div>
       <div class="stack" id="fav-cards">${cards}</div>
-      <p class="updated" id="fav-upd">${results ? `Actualizado a las ${fmtClock()} · ${refreshNote()}` : ''}</p>
-      <p class="small muted" style="text-align:center;margin:0">Toca un autobús para que te avise cuando esté llegando.</p></div>`;
+      <p class="updated" id="fav-upd">${results ? `Actualizado a las ${fmtClock()} · ${refreshNote()}` : ''}</p></div>`;
     $('#fav-cards', el).__h = cards;
-    el.querySelectorAll('[data-av-del]').forEach((b) => { b.onclick = async () => { await avisos.cancelar(Number(b.dataset.avDel)); toast('Aviso quitado'); paint(); }; });
-    $('[data-av-todos]', el)?.addEventListener('click', async () => { for (const x of avisos.list()) await avisos.cancelar(x.id); toast('Avisos quitados'); paint(); });
     pintarAvisos();
     return true;
   }
@@ -2534,8 +2573,16 @@ views.favoritas = (el) => {
   getParadas().then(() => { if (paint()) load(); actualizarWidget(); }).catch(() => { if (paint()) load(); });
   getLineas().then(() => { if (!dead) { const nb = $('#fav-noche', el); if (nb) setHTML(nb, nocturnasHTML()); } }).catch(() => null);
   stop = autoRefresh(load);
+  // Quitar avisos (delegado: vale aunque la lista se repinte)
+  el.addEventListener('click', async (e) => {
+    const del = e.target.closest('[data-av-del]');
+    if (del) { await avisos.cancelar(Number(del.dataset.avDel)); toast('Aviso quitado'); paint(); return; }
+    if (e.target.closest('[data-av-todos]')) { for (const x of avisos.list()) await avisos.cancelar(x.id); toast('Avisos quitados'); paint(); }
+  });
+  // Cada minuto se repinta «Tus avisos»: los minutos del anillo bajan y los que ya han pasado desaparecen solos
+  const relojAvisos = setInterval(() => { if (!dead && window.avisos && (avisos.list().length || $('#fav-tusav .fav-av', el))) paint(); }, 30_000);
   active.rerender = () => { el.__marco = null; if (paint()) load(); };
-  return { cleanup: () => { dead = true; stop?.(); window.removeEventListener('bussev-avisos', pintarAvisos); }, refresh: load };
+  return { cleanup: () => { dead = true; stop?.(); clearInterval(relojAvisos); window.removeEventListener('bussev-avisos', pintarAvisos); }, refresh: load };
 };
 
 /* ---------- Mapa: paradas, línea elegida y hoja inferior ---------- */
@@ -3201,10 +3248,9 @@ views.parada = (el, codigo) => {
     if (dead) return;
     const h = headHTML();
     el.innerHTML = `<div class="stack">${h.html}<div id="p-tools"></div>
-      <section id="p-filtro" class="p-lin" aria-label="Líneas de esta parada"></section>
       <div id="p-sensor">${window.sensorBus?.bannerHTML?.(codigo) || ''}</div>
       <div id="p-avisos">${settings.avisosParada !== false ? (window.avisosTussam?.paradaBannerHTML?.(codigo) || '') : ''}</div>
-      <article class="card" id="p-board">${esqueletoTiempos(4)}</article>
+      <article class="card p-llegadas"><section id="p-filtro" class="p-lin" aria-label="Ver solo una línea" hidden></section><div id="p-board">${esqueletoTiempos(4)}</div></article>
       <div id="p-horario"></div>
       <div><div class="map-wrap" id="p-mapwrap"><div class="map-box" id="p-map"></div>
           <button class="map-full-btn" type="button" id="p-full" aria-label="Ver el mapa en pantalla completa">${ICON.expand}</button></div>
@@ -3277,7 +3323,7 @@ views.parada = (el, codigo) => {
       setHTML(rec, bs.length ? `<span class="p-nw"><span class="p-sep">·</span>${bs[0]}</span>${bs.slice(1).join('')}` : '');
     }
     if (!chips) { box.hidden = true; return; }
-    setHTML(box, `<span class="lf-tit">Líneas · toca para ver solo esa</span>${chips}`);
+    setHTML(box, chips);
     box.hidden = false;
     box.querySelectorAll('[data-lf]').forEach((b) => { b.onclick = () => {
       const n = b.dataset.lf;
@@ -3293,10 +3339,9 @@ views.parada = (el, codigo) => {
     const status = d.upstream_status || 'ok';
     const elegidas = lineasParada.get(codigo);
     const tiempos = elegidas.length ? filtrarLineas(d.tiempos, { lineas: elegidas }) : (d.tiempos || []);
-    const vacioExtra = window.BUSSEV_HORARIOS ? proximosProgramadosHTML(codigo, elegidas) : '';
-    setHTML($('#p-board', el), `${boardHTML(tiempos, status, { codigo, filtrado: elegidas.length > 0, vacioExtra })}
-        <div class="meta-row" style="padding-top:10px;border-top:1px solid var(--line)">${status === 'ok' ? freshnessPill(d) : `<span class="pill stale">TUSSAM no responde${d.motivo ? `: ${esc(d.motivo)}` : ''}</span>`}<span>Actualizado <span class="p-hora"></span></span>${settings.voz ? `<button class="link-btn" type="button" data-speak="${esc(codigo)}">🔊 Escuchar</button>` : ''}</div>
-        <p class="small muted" style="margin:0;padding:0 14px 12px">Toca un autobús para que te avise cuando esté llegando.</p>`);
+    const otros = elegidas.length ? (d.tiempos || []).filter((t) => !tiempos.includes(t)) : [];
+    setHTML($('#p-board', el), `${boardHTML(tiempos, status, { codigo, elegidas, otros, detalle: true, campana: true })}
+        <div class="meta-row" style="padding-top:10px;border-top:1px solid var(--line)">${status === 'ok' ? freshnessPill(d) : `<span class="pill stale">TUSSAM no responde${d.motivo ? `: ${esc(d.motivo)}` : ''}</span>`}<span>Actualizado <span class="p-hora"></span></span>${settings.voz ? `<button class="link-btn" type="button" data-speak="${esc(codigo)}">🔊 Escuchar</button>` : ''}</div>`);
       const hora = $('#p-board .p-hora', el); if (hora) hora.textContent = fmtClock(d.__at);
       if (bm) {
         const buses = await estimateBuses(codigo, tiempos);

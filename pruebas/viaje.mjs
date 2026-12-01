@@ -97,8 +97,8 @@ await a.ir(`#parada-${p3}`, 1600);
 const det = a.$('#p-horario details.p-horario');
 assert.ok(det, 'sección «Horario en esta parada»');
 assert.match(det.textContent, /Primero \d\d:\d\d · último \d\d:\d\d/);
-assert.ok(a.$('#p-board .prog'), 'sin tiempos: próximos según el horario');
-assert.match(a.$('#p-board').textContent, /Según el horario oficial/);
+assert.ok(a.$('#p-board .vacio-lista'), 'sin tiempos: próximos según el horario');
+assert.match(a.$('#p-board').textContent, /Según el horario oficial|Primeros de la mañana/);
 // Botón «Cómo llegar aquí»
 assert.ok(a.$('#p-ruta'), 'botón Cómo llegar aquí en la parada');
 paradaVacia = null;

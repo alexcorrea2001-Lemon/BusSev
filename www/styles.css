@@ -1940,3 +1940,40 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 :root[data-theme="dark"][data-tematica="expo"] main { background: radial-gradient(120% 50% at 50% 0%, rgb(18 114 196 / .16), transparent 70%); }
 :root[data-tematica="expo"] .saludo-fiesta { background: linear-gradient(120deg, #0a4f8f, #1b86d6); }
 :root[data-tematica="expo"] .saludo-fiesta b, :root[data-tematica="expo"] .saludo-fiesta span { text-shadow: 0 1px 2px rgb(0 0 0 / .3); }
+
+/* ================= v2.0.2 Parada y Favoritas ================= */
+/* «Hacia» pequeño y apagado; el destino aparte */
+.hacia { font-size: .8em; font-weight: 600; opacity: .7; }
+.arr-dest .hacia { display: block; font-size: 12px; line-height: 1.2; }
+.a-letra .arr-dest .hacia { font-size: 15px; }
+/* Filtro de líneas dentro de la tarjeta de llegadas */
+.p-llegadas { padding: 0; overflow: hidden; }
+.p-llegadas > .p-lin { padding: 12px 14px 2px; }
+.p-llegadas > .p-lin + #p-board .board, .p-llegadas > .p-lin + #p-board .board-vacio { border-top: 0; }
+/* Cuando no hay autobuses: icono en un círculo, título y una línea; usa el color del texto de la tarjeta
+   (así vale para todos los estilos de favorita) */
+.board-vacio { border-top: 1px solid var(--line); padding: 12px 14px 14px; display: grid; gap: 12px; }
+.vacio { display: flex; align-items: center; gap: 12px; }
+.vacio-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, currentColor 10%, transparent); }
+.vacio-ic svg { width: 22px; height: 22px; opacity: .85; }
+.vacio > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.vacio b { font-size: 15px; line-height: 1.25; }
+.vacio span { font-size: 13.5px; opacity: .72; line-height: 1.35; }
+.vacio .vacio-h { font-variant-numeric: tabular-nums; opacity: 1; }
+.vacio-lista { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.vacio-lista p { margin: 0; font-size: 13px; opacity: .72; }
+.vacio-lista ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vacio-lista li { display: flex; align-items: center; gap: 12px; }
+.vacio-lista li .badge { flex: none; min-width: 48px; }
+.vacio-lista li > span { flex: 1; min-width: 0; font-size: 14.5px; }
+.vacio-lista li > b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.vacio-noct { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; border-radius: 12px; background: color-mix(in srgb, currentColor 7%, transparent); color: inherit; text-decoration: none; font-size: 14px; font-weight: 600; }
+.vacio-noct svg { width: 18px; height: 18px; flex: none; opacity: .7; }
+.prog li > span .dest, .h-lista .dest { font-weight: inherit; }
+/* Autobuses nocturnos en Favoritas: desplegable */
+.fav-noche > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 700; font-size: 16px; }
+.fav-noche > summary::-webkit-details-marker { display: none; }
+.fav-noche > summary small { margin-left: auto; font-weight: 600; font-size: 13px; color: var(--muted); }
+.fav-noche > summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s; flex: none; }
+.fav-noche[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+.fav-noche[open] > summary { margin-bottom: 10px; }
