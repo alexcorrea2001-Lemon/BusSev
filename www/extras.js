@@ -655,10 +655,12 @@ const planner = (() => {
     }
     return null;
   }
-  function buscar(origen, destino, cuando = new Date()) {
+  function buscar(origen, destino, cuando = new Date(), lejos = false) {
     const I = indice();
-    // Si no hay paradas a menos de 450 m (sitios apartados), se mira hasta 900 m
-    const cerca2 = (pt) => { const l = paradasCerca(pt); return l.length ? l : paradasCerca(pt, 900, 8); };
+    // Se miran las paradas a menos de 750 m (antes 450): a veces andar un poco más hasta otra línea te deja antes,
+    // como hace Google Maps. Lo que se anda ya cuenta en el tiempo total, así que solo gana si compensa.
+    // Si así no sale ninguna ruta (sitios apartados), se vuelve a buscar hasta 1,1 km.
+    const cerca2 = (pt) => (lejos ? paradasCerca(pt, 1100, 14) : paradasCerca(pt, 750, 12));
     const O = cerca2(origen), Dd = new Map(cerca2(destino));
     const res = [];
     for (const [o, wo] of O) {
@@ -718,6 +720,7 @@ const planner = (() => {
     const mejorDirecto = directos[0]?.min ?? Infinity;
     // los transbordos solo si ahorran tiempo de verdad o no hay directo
     const lista = [...directos.slice(0, 4), ...out.filter((r) => r.tramos.length === 2 && r.min < mejorDirecto - 5).slice(0, directos.length ? 2 : 5)].sort((a, b) => a.min - b.min);
+    if (!lista.length && !lejos) return buscar(origen, destino, cuando, true);
     lista.sinServicio = sinServicio;
     return lista;
   }
@@ -792,8 +795,17 @@ async function buscarPhoton(q) {
   }
   return out;
 }
+/* «Avenida La Ciencia número 6», «C/ Feria nº 12», «Asunción, núm. 3» → «Avenida La Ciencia 6»…: con esas palabras
+   delante del número, el callejero no encontraba el portal y te dejaba en mitad de la calle. */
+function limpiarDireccion(t) {
+  return String(t || '')
+    .replace(/\s*,?\s*(?:n[úu]mero|n[úu]m\.?|n\.?\s?[º°o]\.?|nº|n°)\s*(?=\d)/gi, ' ')
+    .replace(/^c\/\s*/i, 'Calle ').replace(/\bavda\.?\s/i, 'Avenida ').replace(/\bpza\.?\s/i, 'Plaza ')
+    .replace(/\s+/g, ' ').trim();
+}
+window.limpiarDireccion = limpiarDireccion;
 async function buscarLugares(texto) {
-  const q = String(texto || '').trim();
+  const q = limpiarDireccion(texto);
   if (q.length < 3) return [];
   const k = q.toLowerCase();
   if (lugaresCache.has(k)) return lugaresCache.get(k);

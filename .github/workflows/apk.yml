@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # todo el historial: para contar qué ha cambiado desde la versión anterior
 
       # Versión: el NOMBRE (p. ej. 1.1.2) lo pones tú en el archivo VERSION del repositorio.
       # El NÚMERO de compilación lo pone GitHub (su contador + 100) y siempre sube: es lo que
@@ -84,7 +86,10 @@ jobs:
             if [ -f www/metro.js ]; then git add www/metro.js; fi
             if [ -f www/cercanias.js ]; then git add www/cercanias.js; fi
             if [ -f www/novedades.json ]; then git add www/novedades.json; fi
-            git commit -m "Datos y trazado oficial de TUSSAM actualizados"
+            # El mensaje dice QUÉ ha cambiado (p. ej. «Datos oficiales: Cercanías (horario de C2 y C5)»)
+            TITULO="$(node scripts/resumen_cambios.mjs --datos | head -1)"
+            [ -n "$TITULO" ] || TITULO="Datos oficiales actualizados"
+            git commit -m "$TITULO" -m "$(cat "$RUNNER_TEMP/resumen_datos.md" 2>/dev/null)"
             git push || echo "No se han podido guardar en el repositorio (no pasa nada: van igual en el APK)."
           fi
 
@@ -239,6 +244,16 @@ jobs:
         if: steps.seguir.outputs.si == 'si'
         run: cp android/app/build/outputs/apk/release/app-release.apk BusSev.apk
 
+      # Qué hay en esta versión: los cambios desde la versión publicada anterior (para la descripción en Releases)
+      - name: Lista de cambios de esta versión
+        if: steps.seguir.outputs.si == 'si'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ANTERIOR="$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          node scripts/resumen_cambios.mjs --version "$ANTERIOR"
+
       # Si ya existía esta misma versión (la has vuelto a compilar), se sustituye por la nueva
       - name: Quitar la publicación anterior de esta misma versión
         if: steps.seguir.outputs.si == 'si'
@@ -263,6 +278,10 @@ jobs:
             Descarga **BusSev.apk** desde el móvil y ábrelo para instalarlo (se instala encima, sin perder nada).
             ${{ steps.datos.outputs.cambio == 'si' && 'Incluye los horarios y recorridos oficiales más recientes de TUSSAM.' || '' }}
             Compilación ${{ env.NUMERO }}.
+
+            ${{ env.CAMBIOS_MD }}
+
+            ${{ env.DATOS_MD }}
 
             ${{ env.NOVEDADES_MD }}
             <!-- bussev-build:${{ env.NUMERO }} -->
