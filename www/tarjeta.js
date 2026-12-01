@@ -892,8 +892,7 @@ views.tarjeta = (el) => {
           <div class="seg">${FUERZAS.map(([v, n]) => `<button type="button" data-hf="${v}" aria-pressed="${fuerzaCercana(d.holoFuerza) === v}">${n}</button>`).join('')}</div></section>
         <section class="pz-sec pz-purp"><div class="pp-fila"><span class="pp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3q1 7 8 9-7 1-8 9-1-8-8-9 7-2 8-9z" fill="currentColor"/></svg></span>
             <div><h3>Purpurina</h3><p class="help" style="margin:0">Destellos diminutos que se encienden de vez en cuando.</p></div>
-            <input class="switch" type="checkbox" id="c-purp" ${d.purpurina ? 'checked' : ''} aria-label="Purpurina"></div>
-          <div class="pp-prev${d.purpurina ? ' on' : ''}" id="c-pprev" style="${fondoMini()}" aria-hidden="true">${purpurinaHTML('muestra' + num)}</div></section>
+            <input class="switch" type="checkbox" id="c-purp" ${d.purpurina ? 'checked' : ''} aria-label="Purpurina"></div></section>
       </div>
       <div class="pz-panel" data-panel="marco" hidden>
         <section class="pz-sec"><h3>Marco</h3><div class="mk-tiles">${MC.map(([k, nn]) => `<button type="button" class="mk-tile" data-mc="${k}" aria-pressed="${d.marco === k}"><span class="mk-mini">${k ? `<i class="tc-marco mk-${k}"></i>` : ''}</span><span class="est-n">${nn}</span>${ok}</button>`).join('')}</div></section>
@@ -938,7 +937,7 @@ views.tarjeta = (el) => {
         d.holoFuerza = Number(b.dataset.hf); marcar('[data-hf]', 'hf', b.dataset.hf); vibrar(10);
         $('#c-prev .tc-holo', m)?.style.setProperty('--fuerza', (d.holoFuerza / 100).toFixed(2));
       }; });
-      $('#c-purp', m).onchange = (e) => { d.purpurina = e.target.checked; $('#c-pprev', m)?.classList.toggle('on', d.purpurina); vibrar(10); acabado(); };
+      $('#c-purp', m).onchange = (e) => { d.purpurina = e.target.checked; vibrar(10); acabado(); };
       $('#c-name', m).oninput = () => preview(m);
       const marcar = (sel, attr, val) => m.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', x.dataset[attr] === val));
       m.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {

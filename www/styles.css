@@ -2002,13 +2002,17 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 
 /* ================= v2.0.7 Personalizar tarjeta ================= */
 /* Brillos nuevos: Destello (una franja de luz que cruza) y Oro (lámina dorada) */
-.tc-holo.h-destello { --k-base: 1; --k-fuerte: 0;
-  --arco: repeating-linear-gradient(118deg, transparent 0 120px, rgb(255 255 255 / .5) 134px, rgb(255 255 255 / .95) 141px, rgb(255 255 255 / .5) 148px, transparent 162px 300px); }
-.tc-holo.h-destello .hf { mix-blend-mode: screen; }
-.tc-holo.h-destello .hf i { filter: none; }
-.tc-holo.h-oro { --k-base: 1.45; --k-fuerte: .9;
-  --arco: repeating-linear-gradient(118deg, #7a5a14 0px, #d8b44f 40px, #fff0b0 62px, #c89b32 92px, #6b4f12 132px, #e2c063 172px, #7a5a14 204px); }
-.tc-holo.h-oro .hf i { filter: none; }
+/* Destello: una franja de luz blanca que cruza (con «screen» solo aclara: el dibujo se sigue viendo).
+   Oro: un velo dorado translúcido con brillos que se mueven. En los dos, la intensidad se nota de verdad. */
+.tc-holo.h-destello .hf, .tc-holo.h-oro .hf { mix-blend-mode: screen; }
+.tc-holo.h-destello .hf i, .tc-holo.h-oro .hf i { filter: none; }
+.tc-holo.h-destello { --arco: repeating-linear-gradient(118deg, transparent 0 120px, rgb(255 255 255 / .35) 134px, rgb(255 255 255 / .85) 141px, rgb(255 255 255 / .35) 148px, transparent 162px 300px); }
+.tc-holo.h-destello .base { opacity: calc(var(--fuerza, .48) * 1.25); }
+.tc-holo.h-destello .fuerte { opacity: calc(var(--fuerza, .48) * .9); }
+.tc-holo.h-oro { --arco: repeating-linear-gradient(118deg, rgb(255 214 110 / .0) 0px, rgb(255 214 110 / .55) 40px, rgb(255 244 200 / .9) 58px, rgb(230 170 50 / .45) 84px, rgb(255 214 110 / .0) 130px, rgb(255 214 110 / .0) 204px); }
+.tc-holo.h-oro::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, #f6d36b, #b8862b 55%, #f0c95a); mix-blend-mode: soft-light; opacity: calc(var(--fuerza, .48) * .85); }
+.tc-holo.h-oro .base { opacity: calc(var(--fuerza, .48) * .6); }
+.tc-holo.h-oro .fuerte { opacity: calc(var(--fuerza, .48) * 1.2); }
 /* Purpurina: fila con icono e interruptor y una vista previa con los destellos */
 .pp-fila { display: flex; align-items: center; gap: 12px; }
 .pp-fila > div { flex: 1; min-width: 0; }
