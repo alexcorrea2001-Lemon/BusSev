@@ -2545,9 +2545,10 @@ function bindSheetGestures(sheet) {
   const alto = () => sheet.offsetHeight || 400;
   const snaps = () => [0, Math.round(alto() * 0.42), alto() - 124];   // completo, mitad, pequeño
   let y = snaps()[1];
-  const poner = (v, anim = true) => {
+  // «fuera»: mientras se arrastra se deja bajar más allá de la altura pequeña (para cerrarla)
+  const poner = (v, anim = true, fuera = false) => {
     const [, , peq] = snaps();
-    y = Math.max(0, Math.min(peq, v));
+    y = Math.max(0, Math.min(fuera ? alto() : peq, v));
     sheet.classList.toggle('dragging', !anim);
     sheet.style.transform = `translateY(${y}px)`;
     sheet.classList.toggle('collapsed', y >= peq - 4);
@@ -2561,13 +2562,19 @@ function bindSheetGestures(sheet) {
   $('#sh-grip').onclick = () => { const [, mid, peq] = snaps(); poner(y >= peq - 4 ? mid : y > 4 ? 0 : peq); };
   let y0 = null, ys = 0, t0 = 0;
   const down = (e) => { if (e.target.closest('button:not(#sh-grip),a')) return; y0 = e.clientY; ys = y; t0 = performance.now(); e.currentTarget.setPointerCapture?.(e.pointerId); };
-  const move = (e) => { if (y0 == null) return; poner(ys + (e.clientY - y0), false); };
+  const move = (e) => { if (y0 == null) return; poner(ys + (e.clientY - y0), false, true); };
   const up = (e) => {
     if (y0 == null) return;
     const dy = e.clientY - y0, vel = dy / Math.max(1, performance.now() - t0);
     y0 = null;
     if (Math.abs(dy) < 6) return;   // ha sido un toque, no un arrastre
     const sn = snaps();
+    // Ya estaba pequeña y la bajas más (o la lanzas hacia abajo): se cierra, deslizándose fuera de la pantalla
+    if (ys >= sn[2] - 4 && dy > 0 && (y > sn[2] + 40 || vel > 0.5)) {
+      poner(alto(), true, true);
+      setTimeout(closeSheet, animMs(220));
+      return;
+    }
     // El destino se calcula desde la posición ACTUAL (y), no desde donde empezó el arrastre:
     // así, al bajar la hoja del todo, se queda abajo en vez de rebotar a la mitad.
     let destino;
@@ -3333,6 +3340,7 @@ views.parada = (el, codigo) => {
 };
 
 /* ---------- Cerca ---------- */
+let cercaGuardada = null;   // lo último que se vio en Cerca (para no recalcular al volver)
 views.cerca = (el) => {
   let pos = null, stop = null, loading = false, dead = false, bm = null, marcas = null, encuadrado = false;
   /* Minimapa: tú (punto azul) y las paradas con su número, el mismo que su tarjeta de abajo */
@@ -3365,7 +3373,7 @@ views.cerca = (el) => {
     if (!window.Capacitor?.isPluginAvailable?.('TarjetaNfc')) return true;
     try { return (await window.Capacitor.nativePromise('TarjetaNfc', 'ubicacion', {})).activada !== false; } catch { return true; }
   };
-  const avisoGeoOff = () => `<div class="geo-off">${ICON.pin}<div><b>La ubicación del móvil está apagada</b><small>Enciéndela para ver las paradas que tienes cerca. En cuanto la actives, BusSev lo notará sola.</small></div><button class="btn sm" type="button" id="geo-on">Activar</button></div>`;
+  const avisoGeoOff = () => `<div class="geo-off"><span class="nfc-ic">${ICON.pin}</span><div><b>Ubicación apagada</b><small>Actívala para ver las paradas cercanas</small></div><button class="nfc-act" type="button" id="geo-on">Activar</button></div>`;
   const bindGeoOff = () => { $('#geo-on', el)?.addEventListener('click', () => window.Capacitor?.nativePromise('TarjetaNfc', 'ajustesUbicacion', {}).catch(() => toast('Abre los ajustes del móvil y enciende la ubicación.'))); };
   const intro = async () => {
     const on = await ubicacionActiva();
@@ -3385,12 +3393,13 @@ views.cerca = (el) => {
       $('#btn-geo', el).onclick = locate;
     }
   }
-  async function load(quiet = false) {
+  async function load(quiet = false, guardado = null) {
     if (!pos || loading) return;
     loading = true; spin(true);
     try {
       const [lat, lon] = pos;
-      const d = await api(`/cercanas?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radio=600&max_paradas=6`);
+      const d = guardado || await api(`/cercanas?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radio=600&max_paradas=6`);
+      if (!guardado) cercaGuardada = { pos, d, t: Date.now() };
       if (!d.paradas?.length) { el.innerHTML = emptyHTML(ICON.pin, 'No hay paradas a menos de 600 m', 'Prueba a buscar una parada por su nombre o número, o mira el mapa.', '<a class="btn" href="#mapa">Ver el mapa</a>'); return; }
       // La página se monta una vez (con el minimapa) y luego solo se cambian la lista y los puntos
       if (!$('#c-lista', el)) {
@@ -3406,7 +3415,17 @@ views.cerca = (el) => {
       if (!quiet) { el.innerHTML = errorHTML(e, 'retry-cerca'); $('#retry-cerca', el).onclick = () => load(); } else toast(textoError(e));
     } finally { loading = false; spin(false); }
   }
-  if (store.get('geoOk', false)) locate(); else intro();
+  // Al volver de una parada (o de otra pestaña) poco después, se enseña lo de antes al momento en vez de
+  // volver a buscar la posición; luego se actualizan los tiempos y, si te has movido, las paradas.
+  if (cercaGuardada && Date.now() - cercaGuardada.t < 3 * 60_000) {
+    pos = cercaGuardada.pos;
+    load(false, cercaGuardada.d).then(() => {
+      if (dead) return;
+      stop ??= autoRefresh(() => load(true));
+      load(true);
+      getPosition().then((p) => { if (!dead && haversine(p, pos) > 40) { pos = p; load(true); } }).catch(() => {});
+    });
+  } else if (store.get('geoOk', false)) locate(); else intro();
   return { cleanup: () => { dead = true; stop?.(); resumeHandlers.delete(alVolver); marcas?.clear(); bm?.remove(); }, refresh: () => (pos ? load() : locate()) };
 };
 
