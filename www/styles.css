@@ -1995,3 +1995,29 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .ord-btns .btn:disabled { opacity: .4; }
 .ord-primera { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-body); cursor: pointer; padding: 6px; }
 .ord-primera:disabled { display: none; }
+
+/* ================= v2.0.7 Personalizar tarjeta ================= */
+/* Brillos nuevos: Destello (una franja de luz que cruza) y Oro (lámina dorada) */
+.tc-holo.h-destello { --k-base: 1; --k-fuerte: 0;
+  --arco: repeating-linear-gradient(118deg, transparent 0 120px, rgb(255 255 255 / .5) 134px, rgb(255 255 255 / .95) 141px, rgb(255 255 255 / .5) 148px, transparent 162px 300px); }
+.tc-holo.h-destello .hf { mix-blend-mode: screen; }
+.tc-holo.h-destello .hf i { filter: none; }
+.tc-holo.h-oro { --k-base: 1.45; --k-fuerte: .9;
+  --arco: repeating-linear-gradient(118deg, #7a5a14 0px, #d8b44f 40px, #fff0b0 62px, #c89b32 92px, #6b4f12 132px, #e2c063 172px, #7a5a14 204px); }
+.tc-holo.h-oro .hf i { filter: none; }
+/* Purpurina: fila con icono e interruptor y una vista previa con los destellos */
+.pp-fila { display: flex; align-items: center; gap: 12px; }
+.pp-fila > div { flex: 1; min-width: 0; }
+.pp-fila h3 { margin: 0 0 2px; }
+.pp-ic { flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); color: var(--accent); }
+.pp-ic svg { width: 20px; height: 20px; }
+.pp-prev { position: relative; margin-top: 12px; height: 86px; border-radius: 14px; overflow: hidden; background-size: cover; background-position: center; }
+.pp-prev .tc-purp { position: absolute; inset: 0; opacity: 0; transition: opacity .25s; }
+.pp-prev.on .tc-purp { opacity: 1; }
+/* Foto de fondo */
+.fb-prev { position: relative; height: 120px; border-radius: 14px; background-size: cover; background-position: center; margin-bottom: 8px; }
+.fb-prev span { position: absolute; left: 12px; bottom: 9px; color: #fff; font-weight: 700; font-size: 14px; text-shadow: 0 1px 3px rgb(0 0 0 / .6); }
+.fb-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fb-btns .btn, .fb-elegir { cursor: pointer; justify-content: center; text-align: center; }
+.fb-quitar { color: var(--warn, #e5484d); }
+.hl-mini .tc-holo.h-destello .hf i { transform: translate3d(64px, 0, 0); }   /* en la miniatura, la franja quieta y a la vista */

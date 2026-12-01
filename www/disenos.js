@@ -378,6 +378,38 @@ const semanasantanazarenos = arte((u) => {
     ${veloRect(u)}`;
 });
 
+/* ---- v2.0.7: cinco dibujos nuevos (hechos a 344×216 y escalados a la tarjeta) ---- */
+const esc2 = (u, cuerpo, fondo) => `<defs>${fondo || ''}${velo(u)}</defs><g transform="scale(1.1628 1.1574)">${cuerpo}</g>${veloRect(u)}`;
+const cieloAzul = (u) => lg(u('a'), 1, 0, [[0, '#3b5588'], [1, '#5d8fc2']]);
+const naranjos = arte((u) => esc2(u, `<rect width="344" height="216" fill="url(#${u('a')})"/>
+  <ellipse cx="300" cy="36" rx="22" ry="7" fill="#fff" opacity=".85"/><ellipse cx="316" cy="32" rx="14" ry="6" fill="#fff" opacity=".85"/><ellipse cx="190" cy="52" rx="16" ry="5" fill="#fff" opacity=".7"/>
+  <rect x="0" y="182" width="344" height="34" fill="#3c6f58" opacity=".55"/>
+  <rect x="268" y="120" width="12" height="70" fill="#6b4a2f"/><circle cx="274" cy="92" r="52" fill="#2f7d4f"/><circle cx="246" cy="112" r="34" fill="#3b9560"/><circle cx="304" cy="110" r="32" fill="#3b9560"/>
+  <g fill="#f28c1b"><circle cx="252" cy="86" r="7"/><circle cx="284" cy="70" r="7"/><circle cx="300" cy="102" r="7"/><circle cx="262" cy="118" r="7"/><circle cx="318" cy="124" r="6"/><circle cx="236" cy="104" r="6"/></g>
+  <g fill="#fff"><circle cx="270" cy="96" r="3"/><circle cx="292" cy="86" r="3"/><circle cx="248" cy="70" r="3"/><circle cx="312" cy="96" r="3"/></g>`, cieloAzul(u)));
+const alcazar = arte((u) => esc2(u, `<rect width="344" height="216" fill="#1f3f7a"/><rect width="344" height="40" fill="#2b5aa3"/>
+  <rect x="120" y="100" width="224" height="116" fill="#f1e2c0"/><g fill="#d3a35b"><rect x="120" y="96" width="224" height="8"/><rect x="120" y="196" width="224" height="20"/></g>
+  <g fill="#1f3f7a"><path d="M140,196v-52a22,22 0 0 1 44,0v52z"/><path d="M200,196v-52a22,22 0 0 1 44,0v52z"/><path d="M260,196v-52a22,22 0 0 1 44,0v52z"/></g>
+  <g fill="#e9c98f"><rect x="184" y="120" width="16" height="76"/><rect x="244" y="120" width="16" height="76"/><rect x="304" y="120" width="12" height="76"/></g>
+  <g fill="#c98b3a"><circle cx="162" cy="126" r="4"/><circle cx="222" cy="126" r="4"/><circle cx="282" cy="126" r="4"/></g>`));
+const abanico = arte((u) => esc2(u, `<rect width="344" height="216" fill="#2b1118"/><g fill="#3a1a24" opacity=".7"><circle cx="30" cy="30" r="3"/><circle cx="70" cy="70" r="3"/><circle cx="30" cy="110" r="3"/><circle cx="70" cy="150" r="3"/><circle cx="30" cy="190" r="3"/></g>
+  <g transform="translate(250 190)"><path d="M0,0 L-96,-70 A120,120 0 0 1 96,-70 Z" fill="#c8102e"/>
+  <g stroke="#2b1118" stroke-width="2.5"><path d="M0,0L-78,-95M0,0L-48,-110M0,0L-16,-118M0,0L16,-118M0,0L48,-110M0,0L78,-95"/></g>
+  <path d="M-96,-70 A120,120 0 0 1 96,-70" fill="none" stroke="#f3d27a" stroke-width="5"/><circle cx="0" cy="0" r="9" fill="#f3d27a"/></g>
+  <g transform="translate(196 52)"><g fill="#e0475f"><circle cx="0" cy="-9" r="8"/><circle cx="9" cy="0" r="8"/><circle cx="0" cy="9" r="8"/><circle cx="-9" cy="0" r="8"/></g><circle r="6" fill="#8d1230"/></g>`));
+const santacruz = arte((u) => esc2(u, `<rect width="344" height="216" fill="#f4ead8"/>
+  <rect x="150" y="0" width="194" height="216" fill="#fffaf0"/><rect x="150" y="150" width="194" height="66" fill="#e4d8c0"/>
+  <path d="M200,150v-70a30,30 0 0 1 60,0v70z" fill="#2b4a7a"/><g stroke="#f4ead8" stroke-width="3"><path d="M215,150v-70M230,150v-82M245,150v-70M200,110h60"/></g>
+  <rect x="188" y="150" width="84" height="8" fill="#1f3358"/>
+  <g fill="#2f5da8"><path d="M190,176h16l-3,22h-10z"/><path d="M230,176h16l-3,22h-10z"/><path d="M270,176h16l-3,22h-10z"/></g>
+  <g fill="#d8344a"><circle cx="198" cy="170" r="7"/><circle cx="212" cy="172" r="6"/><circle cx="238" cy="170" r="7"/><circle cx="252" cy="172" r="6"/><circle cx="278" cy="170" r="7"/></g>
+  <g fill="#3b8a4f"><ellipse cx="204" cy="176" rx="8" ry="3"/><ellipse cx="244" cy="176" rx="8" ry="3"/><ellipse cx="284" cy="176" rx="8" ry="3"/></g>`));
+const autobus = arte((u) => esc2(u, `<rect width="344" height="216" fill="url(#${u('a')})"/>
+  <g fill="#2d4a7e" opacity=".75"><rect x="160" y="90" width="26" height="90"/><rect x="190" y="70" width="22" height="110"/><rect x="216" y="104" width="30" height="76"/><rect x="250" y="80" width="24" height="100"/><rect x="278" y="100" width="40" height="80"/></g>
+  <rect x="0" y="176" width="344" height="40" fill="#23283a"/><g fill="#f2c200"><rect x="10" y="194" width="28" height="4"/><rect x="60" y="194" width="28" height="4"/><rect x="110" y="194" width="28" height="4"/></g>
+  <g transform="translate(120 100)"><rect width="190" height="76" rx="12" fill="#d41c2b"/><rect x="10" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="42" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="74" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="106" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="144" y="12" width="36" height="42" rx="5" fill="#fff"/><rect x="0" y="56" width="190" height="6" fill="#a8121e"/>
+  <circle cx="44" cy="76" r="13" fill="#1a1d29"/><circle cx="44" cy="76" r="6" fill="#9aa0b3"/><circle cx="146" cy="76" r="13" fill="#1a1d29"/><circle cx="146" cy="76" r="6" fill="#9aa0b3"/></g>`, cieloAzul(u)));
+
 const DISENOS = {};
 const def = (k, nombre, fondo, fn, claro = false) => { DISENOS[k] = { nombre, fondo, claro, get svg() { return fn(); } }; };
 def('giralda', 'La Giralda', '#5A8DB5', giralda);
@@ -386,10 +418,16 @@ def('triana', 'Puente de Triana', '#5A8DB5', triana);
 def('azulejo', 'Azulejo', '#123f8c', azulejo);
 def('plazaespana', 'Plaza de España', '#5A8DB5', plazaespana);
 def('setas', 'Las Setas', '#F4EFE4', setas, true);
-def('feriaportada', 'Farolillos', '#13204a', feriaportada);
 def('feriacaseta', 'Caseta de Feria', '#14603a', feriacaseta);
 def('semanasantapalio', 'Paso de palio', '#35114f', semanasantapalio);
 def('semanasantanazarenos', 'Nazarenos', '#1a0828', semanasantanazarenos);
+def('naranjos', 'Naranjos', '#3b5588', naranjos);
+def('alcazar', 'Arcos del Alcázar', '#1f3f7a', alcazar);
+def('abanico', 'Abanico', '#2b1118', abanico);
+def('santacruz', 'Santa Cruz', '#f4ead8', santacruz, true);
+def('autobus', 'Autobús', '#3b5588', autobus);
+// «Farolillos» ya no está: las tarjetas que lo llevaban pasan a la Caseta de Feria (lo más parecido)
+const DISENOS_VIEJOS = { feriaportada: 'feriacaseta' };
 
 /* Marcos de la tarjeta (se dibujan encima, siguiendo las esquinas redondeadas) */
 const MARCOS = [
@@ -399,5 +437,6 @@ const MARCOS = [
 ];
 
 window.DISENOS_TARJETA = DISENOS;
+window.DISENOS_VIEJOS = DISENOS_VIEJOS;
 window.MARCOS_TARJETA = MARCOS;
 })();

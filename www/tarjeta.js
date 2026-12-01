@@ -211,7 +211,7 @@ const tarjeta = {
 /* ---------- Diseño de la tarjeta ---------- */
 function cardBackground(c, tipoId) {
   const foto = c?.num ? tarjeta.foto(c.num) : '';
-  const dis = !foto && c?.diseno && window.DISENOS_TARJETA?.[c.diseno];
+  const dis = !foto && disenoDe(c);
   if (dis) return `background:${dis.fondo}`;
   if (foto) return `background-image:linear-gradient(180deg, rgb(0 0 0 / .05), rgb(0 0 0 / .55)), url('${foto}');background-size:cover;background-position:center`;
   const col = c?.color ? safeColor(c.color) : null;
@@ -222,7 +222,9 @@ const ondas = '<svg class="tc-waves" viewBox="0 0 400 250" preserveAspectRatio="
 /* ---------- Acabados: brillo holográfico y purpurina ----------
    El brillo son 2–3 capas de arcoíris ya pintadas entre el dibujo y las letras: al mover la luz (con el dedo o
    inclinando el móvil) solo se DESLIZAN, que es lo que el móvil hace más rápido. Quieto, no gasta nada. */
-const HOLOS = [['', 'Ninguno'], ['holo', 'Holo'], ['cosmos', 'Cosmos'], ['rayado', 'Rayado']];
+const HOLOS = [['', 'Ninguno'], ['holo', 'Holo'], ['cosmos', 'Cosmos'], ['rayado', 'Rayado'], ['destello', 'Destello'], ['oro', 'Oro']];
+/* El dibujo de la tarjeta (los que ya no están, como «Farolillos», pasan a su sustituto) */
+const disenoDe = (c) => { const k = window.DISENOS_VIEJOS?.[c?.diseno] || c?.diseno; return (k && window.DISENOS_TARJETA?.[k]) || null; };
 const FUERZAS = [[34, 'Suave'], [50, 'Media'], [70, 'Fuerte']];
 const fuerzaCercana = (f) => FUERZAS.reduce((m, [v]) => (Math.abs(v - f) < Math.abs(m - f) ? v : m), 50);
 const holoDe = (c) => (HOLOS.some(([k]) => k && k === c?.holo) ? c.holo : c?.brillo ? 'holo' : '');   // el brillo de antes pasa a Holo
@@ -267,7 +269,7 @@ function tcardHTML(num, c, res, { mini = false } = {}) {
     : mostrarSaldo ? '<div class="tc-saldo tc-dim">— €</div>'
     : '';
   const foto = tarjeta.foto(num);
-  const dis = !foto && c?.diseno && window.DISENOS_TARJETA?.[c.diseno];
+  const dis = !foto && disenoDe(c);
   const marco = c?.marco && (window.MARCOS_TARJETA || []).some(([k]) => k === c.marco) ? c.marco : '';
   // Número tapado (•••• 1234) si lo has pedido, para enseñar el móvil sin que se vea entero
   const numTxt = c?.ocultarNum ? `•••• •••• ${String(num).slice(-4)}` : tarjeta.fmt(num);
@@ -835,11 +837,12 @@ views.tarjeta = (el) => {
       $('#mt-del', m).onclick = () => { close(); window.avisosTarjeta?.cancelarTodo(num); tarjeta.remove(num); toast('Tarjeta borrada'); detalle = null; pintar(); };
     });
   }
-  const ICONOS_TARJETA = ['tarjeta', 'bus', 'persona', 'corazon', 'casa', 'trabajo', 'uni', 'cole', 'compras', 'deporte', 'ocio', 'estrella'];
+  const ICONOS_TARJETA = ['tarjeta', 'bus', 'persona', 'corazon', 'casa', 'trabajo', 'uni', 'cole', 'compras', 'deporte', 'ocio', 'estrella', 'huella', 'aeropuerto', 'cafe', 'bici', 'musica'];
+  const COLORES_TARJETA = ['#FF7A59', '#8BC34A', '#9B1C3A'];   // coral, lima y granate (solo para tarjetas)
   function editCard(num, nueva = false) {
     const prev = tarjeta.get(num);
     const c = prev || { num, name: '', color: '', tipo: '' };
-    const d = { color: c.color || '', emoji: claveIcono(c.emoji), diseno: c.diseno || '', marco: c.marco || '', ocultarNum: !!c.ocultarNum,
+    const d = { color: c.color || '', emoji: claveIcono(c.emoji), diseno: window.DISENOS_VIEJOS?.[c.diseno] || c.diseno || '', marco: c.marco || '', ocultarNum: !!c.ocultarNum,
       holo: holoDe(c), holoFuerza: fuerzaCercana(fuerzaDe(c)), purpurina: !!c.purpurina };
     const detect = tipoDetectado(c, detalle?.res?.ok ? detalle.res : null);   // si TUSSAM dice el tipo, no se puede cambiar
     const originalFondo = tarjeta.foto(num);
@@ -852,6 +855,10 @@ views.tarjeta = (el) => {
     // Fondo de las miniaturas de marco: la propia tarjeta (su color o su tipo), sin dibujo
     // Las miniaturas de los marcos llevan la tarjeta tal como está: su foto, su dibujo o su color
     const fondoMini = () => cardBackground({ ...c, color: d.color, diseno: d.diseno }, tipoDeTarjeta(c, res));
+    // Foto de fondo: con foto, su vista previa y «Cambiar foto» / «Quitar»; sin foto, un botón para elegirla
+    const fotoBoxHTML = () => { const f = tarjeta.foto(num); return f
+      ? `<div class="fb-prev" style="background-image:url('${f}')"><span>Tu foto</span></div><div class="fb-btns"><label class="btn ghost" for="c-foto">Cambiar foto</label><button class="btn ghost fb-quitar" type="button" id="c-sinfoto">Quitar</button></div>`
+      : '<label class="btn ghost block fb-elegir" for="c-foto">Elegir foto</label>'; };
     const svgIco = (dd) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${dd}</svg>`;
     openModal(`<div class="pz-top">
         <div class="pz-tit"><h2>${nueva ? 'Guardar tarjeta' : 'Personalizar tarjeta'}</h2><span class="pz-sub">${esc(tarjeta.fmt(num))}</span></div>
@@ -861,7 +868,7 @@ views.tarjeta = (el) => {
       <div class="pz-panel" data-panel="tarjeta">
         <section class="pz-sec"><h3>Nombre</h3><input id="c-name" maxlength="24" placeholder="Por ejemplo: Mía, Mamá, Trabajo" value="${esc(c.name || '')}"></section>
         <section class="pz-sec"><h3>Icono</h3><div class="ico-picks"><button type="button" class="ico-pick" data-cem="" aria-pressed="${!d.emoji}" aria-label="Sin icono"><span class="ico-sitio">${svgIco('<circle cx="12" cy="12" r="8"/><path d="M6.5 17.5l11-11"/>')}</span></button>${ICONOS_TARJETA.map((k) => `<button type="button" class="ico-pick" data-cem="${k}" aria-pressed="${d.emoji === k}" aria-label="${ICONOS_SITIO[k][0]}" title="${ICONOS_SITIO[k][0]}">${iconoSitioSVG(k)}</button>`).join('')}</div></section>
-        <section class="pz-sec"><h3>Color</h3>${swatchesHTML(d.color, 'data-cc')}<p class="help">Sin color, se usa el de su tipo de tarjeta.</p></section>
+        <section class="pz-sec"><h3>Color</h3>${swatchesHTML(d.color, 'data-cc', COLORES_TARJETA)}<p class="help">Sin color, se usa el de su tipo de tarjeta.</p></section>
         <section class="pz-sec"><h3>Opciones</h3><div class="opt-tiles">
           <button type="button" class="opt-tile" data-opt="ocultarNum" aria-pressed="${d.ocultarNum}"><span class="opt-ic">${svgIco('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/>')}</span><span class="opt-tx"><b>Ocultar el número</b><small>Solo se ven los 4 últimos (•••• 1234)</small></span>${ok}</button>
         </div></section>
@@ -876,16 +883,17 @@ views.tarjeta = (el) => {
           ${Object.entries(D).map(([k, x]) => `<button type="button" class="dis-tile" data-dis="${k}" aria-pressed="${d.diseno === k}"><span class="dis-mini" style="background:${x.fondo}">${x.svg}</span><span class="est-n">${esc(x.nombre)}</span>${ok}</button>`).join('')}
         </div></section>
         <section class="pz-sec"><h3>Foto de fondo</h3><p class="help">Pon una foto tuya en lugar del dibujo. Se guarda solo en este móvil.</p>
-          <div class="btn-row"><label class="btn ghost" for="c-foto" style="cursor:pointer">Elegir foto</label><button class="btn ghost" type="button" id="c-sinfoto">Quitar foto</button></div>
-          <input id="c-foto" type="file" accept="image/*" hidden></section>
+          <div id="c-fotobox">${fotoBoxHTML()}</div><input id="c-foto" type="file" accept="image/*" hidden></section>
       </div>
       <div class="pz-panel" data-panel="brillo" hidden>
         <section class="pz-sec"><h3>Brillo holográfico</h3><p class="help">Como el de las cartas coleccionables: se mueve al pasar el dedo por la tarjeta o al inclinar el móvil.</p>
           <div class="dis-tiles">${HOLOS.map(([k, n]) => `<button type="button" class="dis-tile" data-hl="${k}" aria-pressed="${d.holo === k}">${k ? `<span class="dis-mini hl-mini">${holoHTML(k, 56)}</span>` : '<span class="dis-mini nada"><span>Sin brillo</span></span>'}<span class="est-n">${n}</span>${ok}</button>`).join('')}</div></section>
         <section class="pz-sec" id="c-fuerza" ${d.holo ? '' : 'hidden'}><h3>Intensidad</h3>
           <div class="seg">${FUERZAS.map(([v, n]) => `<button type="button" data-hf="${v}" aria-pressed="${fuerzaCercana(d.holoFuerza) === v}">${n}</button>`).join('')}</div></section>
-        <section class="pz-sec"><h3>Purpurina</h3>
-          <div class="switch-row"><div><p class="help" style="margin:0">Destellos diminutos que se encienden de vez en cuando.</p></div><input class="switch" type="checkbox" id="c-purp" ${d.purpurina ? 'checked' : ''} aria-label="Purpurina"></div></section>
+        <section class="pz-sec pz-purp"><div class="pp-fila"><span class="pp-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3q1 7 8 9-7 1-8 9-1-8-8-9 7-2 8-9z" fill="currentColor"/></svg></span>
+            <div><h3>Purpurina</h3><p class="help" style="margin:0">Destellos diminutos que se encienden de vez en cuando.</p></div>
+            <input class="switch" type="checkbox" id="c-purp" ${d.purpurina ? 'checked' : ''} aria-label="Purpurina"></div>
+          <div class="pp-prev${d.purpurina ? ' on' : ''}" id="c-pprev" style="${fondoMini()}" aria-hidden="true">${purpurinaHTML('muestra' + num)}</div></section>
       </div>
       <div class="pz-panel" data-panel="marco" hidden>
         <section class="pz-sec"><h3>Marco</h3><div class="mk-tiles">${MC.map(([k, nn]) => `<button type="button" class="mk-tile" data-mc="${k}" aria-pressed="${d.marco === k}"><span class="mk-mini">${k ? `<i class="tc-marco mk-${k}"></i>` : ''}</span><span class="est-n">${nn}</span>${ok}</button>`).join('')}</div></section>
@@ -930,7 +938,7 @@ views.tarjeta = (el) => {
         d.holoFuerza = Number(b.dataset.hf); marcar('[data-hf]', 'hf', b.dataset.hf); vibrar(10);
         $('#c-prev .tc-holo', m)?.style.setProperty('--fuerza', (d.holoFuerza / 100).toFixed(2));
       }; });
-      $('#c-purp', m).onchange = (e) => { d.purpurina = e.target.checked; vibrar(10); acabado(); };
+      $('#c-purp', m).onchange = (e) => { d.purpurina = e.target.checked; $('#c-pprev', m)?.classList.toggle('on', d.purpurina); vibrar(10); acabado(); };
       $('#c-name', m).oninput = () => preview(m);
       const marcar = (sel, attr, val) => m.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', x.dataset[attr] === val));
       m.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => {
@@ -961,8 +969,9 @@ views.tarjeta = (el) => {
         m.querySelectorAll('[data-cc]').forEach((x) => { const on = x.dataset.cc === d.color; x.setAttribute('aria-pressed', on); x.innerHTML = on ? ICON.check : ''; });
         minis(); minisHolo(); preview(m);
       }; });
-      $('#c-foto', m).onchange = async (e) => { try { tarjeta.setFoto(num, await leerFoto(e.target.files?.[0]), 'fondo'); minis(); preview(m); } catch (err) { toast(err.message); } };
-      $('#c-sinfoto', m).onclick = () => { tarjeta.setFoto(num, ''); minis(); preview(m); };
+      const pintarFotoBox = () => { const b = $('#c-fotobox', m); if (b) b.innerHTML = fotoBoxHTML(); };
+      $('#c-foto', m).onchange = async (e) => { try { tarjeta.setFoto(num, await leerFoto(e.target.files?.[0]), 'fondo'); e.target.value = ''; minis(); preview(m); pintarFotoBox(); } catch (err) { toast(err.message); } };
+      m.addEventListener('click', (e) => { if (e.target.closest('#c-sinfoto')) { tarjeta.setFoto(num, ''); minis(); preview(m); pintarFotoBox(); } });
       const deshacer = () => { tarjeta.setFoto(num, originalFondo); };
       $('#c-cancel', m).onclick = () => { deshacer(); close(); };
       m.closest('.modal-bg').addEventListener('click', (e) => { if (e.target === e.currentTarget) deshacer(); });

@@ -54,7 +54,7 @@ await espera(400);
 const m = a.$('.modal');
 assert.ok(m.querySelector('[data-tab="brillo"]'), 'pestaña Brillo');
 assert.ok(m.querySelector('[data-panel="brillo"] [data-hl]') && !m.querySelector('[data-panel="tarjeta"] [data-hl]'), 'el brillo va en su pestaña, no mezclado con Tarjeta');
-assert.equal(m.querySelectorAll('[data-hl]').length, 4, 'Ninguno, Holo, Cosmos y Rayado');
+assert.equal(m.querySelectorAll('[data-hl]').length, 6, 'Ninguno, Holo, Cosmos, Rayado, Destello y Oro');
 assert.ok(!m.querySelector('[data-opt="brillo"]') && !m.querySelector('[data-opt="purpurina"]'), 'sin los botones de antes');
 assert.equal(m.querySelectorAll('[data-hf]').length, 3, 'Suave, Media y Fuerte');
 const tarjetaPrevia = a.$('#c-prev .tcard');

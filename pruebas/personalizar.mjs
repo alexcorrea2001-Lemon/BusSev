@@ -71,7 +71,9 @@ assert.ok(tc.querySelector('.tc-arte'), 'dibujo de Semana Santa');
 assert.equal(tc.querySelector('.tc-num').textContent, '•••• •••• 1234', 'número tapado');
 assert.match(tc.querySelector('.tc-brand').textContent, /Mía/); assert.ok(tc.querySelector('.tc-brand .ico-sitio svg'));
 const dis = JSON.parse(ev(`JSON.stringify(Object.keys(DISENOS_TARJETA))`));
-for (const k of ['giralda', 'torreoro', 'triana', 'azulejo', 'feriaportada', 'feriacaseta', 'semanasantapalio', 'semanasantanazarenos', 'plazaespana', 'setas']) assert.ok(dis.includes(k), k);
+for (const k of ['giralda', 'torreoro', 'triana', 'azulejo', 'feriacaseta', 'semanasantapalio', 'semanasantanazarenos', 'plazaespana', 'setas', 'naranjos', 'alcazar', 'abanico', 'santacruz', 'autobus']) assert.ok(dis.includes(k), k);
+assert.ok(!dis.includes('feriaportada'), 'sin Farolillos');
+assert.equal(ev(`DISENOS_VIEJOS.feriaportada`), 'feriacaseta', 'las que llevaban Farolillos pasan a la Caseta');
 assert.ok(JSON.parse(ev(`MARCOS_TARJETA.length`)) >= 10, 'muchos marcos');
 assert.equal(ev(`typeof PEGATINAS_TARJETA`), 'undefined', 'sin pegatinas');
 

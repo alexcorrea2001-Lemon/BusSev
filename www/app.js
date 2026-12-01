@@ -1288,6 +1288,9 @@ const ICONOS_SITIO = {
   persona: ['Persona', '<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>'],
   tarjeta: ['Tarjeta', '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'],
   bus: ['Autobús', '<path d="M6.5 3h11A2.5 2.5 0 0 1 20 5.5V17H4V5.5A2.5 2.5 0 0 1 6.5 3z"/><path d="M4 11h16M7.5 21v-4M16.5 21v-4"/><circle cx="8" cy="14" r=".7"/><circle cx="16" cy="14" r=".7"/>'],
+  huella: ['Mascota', '<ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><ellipse cx="6" cy="10.5" rx="1.9" ry="2.4"/><ellipse cx="9.6" cy="6.5" rx="1.9" ry="2.5"/><ellipse cx="14.4" cy="6.5" rx="1.9" ry="2.5"/><ellipse cx="18" cy="10.5" rx="1.9" ry="2.4"/>'],
+  bici: ['Bici', '<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5l4-7.5h6l3 7.5M9.5 9l3.5 7.5h-7.5M14 5.5h2.5l-1 3.5"/>'],
+  musica: ['Música', '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
 };
 const ICONOS_PARADA = ['casa', 'trabajo', 'cole', 'uni', 'salud', 'compras', 'deporte', 'cafe', 'comida', 'ocio', 'parque', 'iglesia', 'estacion', 'aeropuerto', 'centro', 'corazon', 'estrella'];
 // Los que se guardaron como emoji en la versión anterior
@@ -1339,7 +1342,7 @@ const skeletons = (n = 3) => `<div class="stack" aria-busy="true" aria-label="Ca
 const esqueletoTiempos = (n = 3) => `<div class="board-skel" aria-busy="true" aria-label="Cargando tiempos">${FILA_ESQ.repeat(n)}</div>`;
 const errorHTML = (e, retryId) => emptyHTML(ICON.off, 'No se han podido cargar los datos', esc(textoError(e, 'Error desconocido.')), `<button class="btn" type="button" id="${retryId}">Reintentar</button>`);
 const backHead = (inner = '') => `<div class="detail-head"><button class="back-btn" type="button" aria-label="Volver">${ICON.back}</button>${inner}</div>`;
-const swatchesHTML = (cur, attr) => `<div class="swatches">${TAGS.map((c) => `<button class="swatch" type="button" ${attr}="${c}" aria-pressed="${cur === c}" aria-label="Color" style="background:${c};color:${textOn(c)}">${cur === c ? ICON.check : ''}</button>`).join('')}</div>`;
+const swatchesHTML = (cur, attr, extra = []) => `<div class="swatches">${[...TAGS, ...extra].map((c) => `<button class="swatch" type="button" ${attr}="${c}" aria-pressed="${cur === c}" aria-label="Color" style="background:${c};color:${textOn(c)}">${cur === c ? ICON.check : ''}</button>`).join('')}</div>`;
 
 /* Últimos tiempos de cada parada (para leerlos en voz alta) */
 const ultimosTiempos = new Map();
