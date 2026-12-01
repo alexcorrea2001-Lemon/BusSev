@@ -645,7 +645,7 @@ views.tarjeta = (el) => {
   function reversoHTML(num, c, u, tipoId, viajes) {
     const saldo = llevaSaldo(tipoId, u?.saldo) && u?.saldo != null ? fmtEuro(u.saldo) : u?.sinSaldoWeb ? 'No se ve en la web' : '—';
     const fin = tarjeta.fin(u);
-    const cad = fin ? new Date(fin.el).toLocaleDateString('es-ES') : u?.sinCaducidad ? 'No caduca' : (u?.caducidad || '—');
+    const cad = fin?.valida ? new Date(fin.el).toLocaleDateString('es-ES') : u?.sinCaducidad ? 'No caduca' : (u?.caducidad || '—');
     const tipo = tipoPorId(tipoId)?.nombre || u?.titulo || 'Tarjeta TUSSAM';
     return `<div class="tcard tc-reverso" style="${cardBackground(c || { num }, tipoId)}" aria-hidden="true">
       <div class="rv-top"><span>${esc(c?.name || tipo)}</span><span>${esc(c?.ocultarNum ? `•••• ${String(num).slice(-4)}` : tarjeta.fmt(num))}</span></div>
@@ -692,7 +692,7 @@ views.tarjeta = (el) => {
     // Segundo recuadro: en las de saldo, lo que cuesta cada viaje; en las demás, hasta cuándo vale (si TUSSAM lo dice)
     const fin = tarjeta.fin(u);
     const t2 = conSaldo && precio ? ['Cada viaje', fmtEuro(precio)]
-      : fin ? [fin.valida ? 'Válida hasta' : 'Caduca', new Date(fin.el).toLocaleDateString('es-ES')]
+      : fin?.valida ? ['Válida hasta', new Date(fin.el).toLocaleDateString('es-ES')]
         : ['Caduca', u.sinCaducidad ? 'No caduca' : (u.caducidad || '—')];
     const bajo = c.avisoSaldo?.on && u.saldo != null && u.saldo < Number(c.avisoSaldo.importe);
     return `<div class="t-res">${[t1, t2].map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
