@@ -1978,3 +1978,20 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .fav-noche > summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s; flex: none; }
 .fav-noche[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
 .fav-noche[open] > summary { margin-bottom: 10px; }
+
+/* ================= v2.0.4 Tarjeta ================= */
+.t-acciones { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }   /* sin tarjetas, Añadir y Tarifas ocupan todo el ancho */
+.t-acc.girando i svg { animation: spin .9s linear infinite; }
+.t-acc.girando { pointer-events: none; opacity: .85; }
+/* Orden de las tarjetas: tira de miniaturas */
+.ord-tira { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 4px 2px 8px; scroll-padding-inline: 40%; }
+.ord-tira::-webkit-scrollbar { display: none; }
+.ord-mini { flex: none; width: 96px; aspect-ratio: 1.58; border-radius: 12px; padding: 8px 9px; display: flex; align-items: flex-start; color: #fff; opacity: .55; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); transition: opacity .2s, box-shadow .2s; }
+.ord-mini b { font-size: 12px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / .4); }
+.ord-mini.on { opacity: 1; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent); }
+.ord-puntos { margin: 2px 0 10px; }
+.ord-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ord-btns .btn { font-weight: 700; }
+.ord-btns .btn:disabled { opacity: .4; }
+.ord-primera { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-body); cursor: pointer; padding: 6px; }
+.ord-primera:disabled { display: none; }

@@ -1187,10 +1187,13 @@ window.avisosTarjeta = {
     // Caducidad: notificaciones programadas a las 10:00 de cada día elegido
     const ids = DIAS_CAD.map((d) => ({ id: idAviso(`${num}cad${d}`) }));
     await native('LocalNotifications', 'cancel', { notifications: ids }).catch(() => null);
-    if (c.avisoCaducidad?.on && u.caducaEl && !u.sinCaducidad) {
+    const fin = typeof tarjeta !== 'undefined' ? tarjeta.fin(u) : null;   // caducidad o «Válida hasta»
+    if (c.avisoCaducidad?.on && fin) {
       const lista = [];
       for (const d of c.avisoCaducidad.dias || []) {
-        const f = new Date(u.caducaEl); f.setDate(f.getDate() - d); f.setHours(10, 0, 0, 0);
+        const f = new Date(fin.el); f.setDate(f.getDate() - d); f.setHours(10, 0, 0, 0);
+        const cuando = d === 1 ? 'mañana' : `en ${d} días`, fecha = new Date(fin.el).toLocaleDateString('es-ES');
+        if (fin.valida) { if (f.getTime() > Date.now() + 60_000) lista.push({ id: idAviso(`${num}cad${d}`), title: 'Tu título vence pronto', body: `Tu ${nombre} vale hasta el ${fecha} (${cuando}). Renuévalo a tiempo.`, schedule: { at: f.toISOString(), allowWhileIdle: true }, smallIcon: 'ic_stat_bus', iconColor: '#D41C2B' }); continue; }
         if (f.getTime() > Date.now() + 60_000) lista.push({ id: idAviso(`${num}cad${d}`), title: 'Tu tarjeta caduca pronto', body: `Tu ${nombre} caduca ${d === 1 ? 'mañana' : `en ${d} días`} (${new Date(u.caducaEl).toLocaleDateString('es-ES')}).`, schedule: { at: f.toISOString(), allowWhileIdle: true }, smallIcon: 'ic_stat_bus', iconColor: '#D41C2B' });
       }
       if (lista.length) await native('LocalNotifications', 'schedule', { notifications: lista }).catch(() => null);

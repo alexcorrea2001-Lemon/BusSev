@@ -364,15 +364,19 @@ function tarjetasCaducanHTML() {
     const hoy = Date.now();
     const cad = tarjeta.list().filter((c) => {
       const a = c.avisoCaducidad, u = c.ultimo;
-      if (!a?.on || !u?.caducaEl || u.sinCaducidad) return false;
+      const fin = tarjeta.fin?.(u);
+      if (!a?.on || !fin) return false;
       const dias = Math.max(...((a.dias && a.dias.length) ? a.dias : [15]));
-      return u.caducaEl - hoy <= dias * 86400000;
+      return fin.el - hoy <= dias * 86400000;
     });
     if (!cad.length) return '';
     return `<div class="set-group sb-group"><h3>⚠️ Caducidad</h3>${cad.map((c) => {
       const nombre = esc(c.name || `Tarjeta ${tarjeta.fmt(c.num)}`);
-      const d = Math.ceil((c.ultimo.caducaEl - hoy) / 86400000);
-      const txt = d < 0 ? 'Ya caducada · renuévala' : d === 0 ? 'Caduca hoy · renuévala' : `Caduca en ${d} día${d === 1 ? '' : 's'} · renuévala`;
+      const fin = tarjeta.fin(c.ultimo);
+      const d = Math.ceil((fin.el - hoy) / 86400000);
+      const txt = fin.valida
+        ? (d < 0 ? 'Tu título ya no vale · renuévalo' : d === 0 ? 'Tu título vale hasta hoy · renuévalo' : `Tu título vale ${d} día${d === 1 ? '' : 's'} más · renuévalo`)
+        : (d < 0 ? 'Ya caducada · renuévala' : d === 0 ? 'Caduca hoy · renuévala' : `Caduca en ${d} día${d === 1 ? '' : 's'} · renuévala`);
       return `<a class="row-flat sb-row" href="#tarjeta"><span class="sb-punto"></span><div style="flex:1;min-width:0"><b>${nombre}</b><p class="help">${txt}</p></div>${ICON.chev}</a>`;
     }).join('')}</div>`;
   } catch { return ''; }

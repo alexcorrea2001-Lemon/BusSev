@@ -68,6 +68,14 @@ const tarjeta = {
     return p.slice(0, 5) + `${a}${c}` + p.slice(5, 10);
   },
   fmt: (num) => String(num).replace(/(\d{4})(?=\d)/g, '$1 '),
+  /* Hasta cuándo sirve la tarjeta: la caducidad si la hay; si no, el «Válida hasta» del título (Solidaria, Joven…).
+     { el: fecha en ms, valida: true si es la validez del título } o null si no hay fecha */
+  fin(u) {
+    if (!u) return null;
+    if (!u.sinCaducidad && u.caducaEl) return { el: u.caducaEl, valida: false };
+    if (u.validaHastaEl) return { el: u.validaHastaEl, valida: true };
+    return null;
+  },
   url: (num) => `https://recargas.tussam.es/TPW/index.html?client_id=APPTUSSAM&id_tarjeta=${encodeURIComponent(num)}`,
   list: () => store.get('cards', []),
   get(num) { return this.list().find((c) => c.num === num) || null; },
@@ -153,9 +161,11 @@ const tarjeta = {
     if (j?.finValidez && !fechaCentinela(j.finValidez) && String(j.finValidez) !== String(cadRaw)) extra.push(['Válida hasta', String(j.finValidez)]);
     if (j?.inicioAmpliacion || j?.finAmpliacion) extra.push(['Ampliación', [j.inicioAmpliacion, j.finAmpliacion].filter(Boolean).join(' – ')]);
     const ok = j?.numeroSerie != null || saldo != null || !!titulo;
+    const fv = j?.finValidez && !fechaCentinela(j.finValidez) ? String(j.finValidez).match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/) : null;
+    const validaHastaEl = fv ? new Date(Number(fv[3].length === 2 ? '20' + fv[3] : fv[3]), Number(fv[2]) - 1, Number(fv[1])).getTime() : null;
     return {
       ok, saldo, titulo, tipo: tipoDeTitulo(titulo)?.id || null,
-      caducidad: sinCad ? null : cadTxt, sinCaducidad: sinCad, caducaEl, extra,
+      caducidad: sinCad ? null : cadTxt, sinCaducidad: sinCad, caducaEl, extra, validaHastaEl,
       sinSaldoWeb: ok && saldo == null && !titulo, numeroOk: true,
       error: ok ? null : 'TUSSAM no reconoce esta tarjeta. Comprueba el número.',
       fecha: Date.now(),
@@ -458,7 +468,7 @@ function aplicarConsulta(num, res) {
   try { window.anio?.apuntar?.('tarjeta'); window.anio?.saldo?.(c.ultimo?.saldo, res.saldo); } catch { /* nada */ }
   tarjeta.update(num, {
     historial: conPunto(c, Number(res.fecha) || Date.now(), typeof res.saldo === 'number' ? res.saldo : NaN),
-    ultimo: { saldo: res.saldo, tipo: res.tipo, titulo: res.titulo, caducidad: res.caducidad, caducaEl: res.caducaEl, sinCaducidad: res.sinCaducidad, sinSaldoWeb: !!res.sinSaldoWeb, fecha: res.fecha, via: res.manual ? 'manual' : (res.diag?.via || null) },
+    ultimo: { saldo: res.saldo, tipo: res.tipo, titulo: res.titulo, caducidad: res.caducidad, caducaEl: res.caducaEl, sinCaducidad: res.sinCaducidad, sinSaldoWeb: !!res.sinSaldoWeb, fecha: res.fecha, via: res.manual ? 'manual' : (res.diag?.via || null), extra: res.extra || [], validaHastaEl: res.validaHastaEl || null },
     // si TUSSAM dice el tipo, se quita el que se hubiera elegido a mano
     ...(res.tipo ? { tipo: '' } : {}),
   });
@@ -533,6 +543,25 @@ views.tarjeta = (el) => {
     }
     pintar();
   }
+  /* «Actualizar» de la portada: consulta la tarjeta que se ve SIN entrar en ella; el icono gira mientras tanto.
+     Si TUSSAM pide la comprobación de seguridad, entonces sí se abre la tarjeta para hacerla. */
+  async function actualizarAqui() {
+    const c = tarjeta.list()[activa];
+    const b = $('#t-act', el);
+    if (!c || !b || b.classList.contains('girando')) return;
+    b.classList.add('girando'); b.setAttribute('aria-busy', 'true');
+    try {
+      const res = await tarjeta.consultar(c.num, {});
+      if (dead) return;
+      if (res.ok) { aplicarConsulta(c.num, res); store.set('cfPendiente', false); toast('Tarjeta actualizada'); pintar(); return; }
+      toast(res.error || 'No se ha podido consultar la tarjeta.');
+    } catch (e) {
+      if (dead) return;
+      if (e.code === 'CLOUDFLARE') { store.set('cfPendiente', true); abrir(c.num, { consultar: true }); return; }
+      if (e.code !== 'CANCELADO') toast(textoError(e, 'No se ha podido consultar la tarjeta.'));
+    }
+    if (b.isConnected) { b.classList.remove('girando'); b.removeAttribute('aria-busy'); }
+  }
   /* Como la app oficial: abre la web de recargas en el navegador. (Ya no se pregunta el saldo al volver.) */
   function abrirOficial(num) {
     openWeb(tarjeta.url(num));
@@ -560,7 +589,7 @@ views.tarjeta = (el) => {
       filas.push(['Caducidad', u.sinCaducidad ? 'No caduca' : (u.caducidad || '—')]);
     }
     filas.push(['Número', tarjeta.fmt(num)]);
-    for (const [k, v] of res?.extra || []) filas.push([k, v]);
+    for (const [k, v] of (res?.ok ? res.extra : u?.extra) || []) filas.push([k, v]);
     // Viajes que quedan: solo en los bonobús de saldo (con y sin transbordo), con el precio actual de TUSSAM
     const infoViaje = window.tarifas?.viaje(tipoId) || null;
     const precio = infoViaje?.precio || 0;
@@ -615,12 +644,13 @@ views.tarjeta = (el) => {
   /* El reverso: banda magnética, saldo, viajes que quedan y caducidad (del color de la tarjeta, oscurecido) */
   function reversoHTML(num, c, u, tipoId, viajes) {
     const saldo = llevaSaldo(tipoId, u?.saldo) && u?.saldo != null ? fmtEuro(u.saldo) : u?.sinSaldoWeb ? 'No se ve en la web' : '—';
-    const cad = u?.sinCaducidad ? 'No caduca' : (u?.caducidad || '—');
+    const fin = tarjeta.fin(u);
+    const cad = fin ? new Date(fin.el).toLocaleDateString('es-ES') : u?.sinCaducidad ? 'No caduca' : (u?.caducidad || '—');
     const tipo = tipoPorId(tipoId)?.nombre || u?.titulo || 'Tarjeta TUSSAM';
     return `<div class="tcard tc-reverso" style="${cardBackground(c || { num }, tipoId)}" aria-hidden="true">
       <div class="rv-top"><span>${esc(c?.name || tipo)}</span><span>${esc(c?.ocultarNum ? `•••• ${String(num).slice(-4)}` : tarjeta.fmt(num))}</span></div>
       <div class="rv-saldo"><small>SALDO</small><b>${esc(saldo)}</b></div>
-      <div class="rv-panel">${viajes != null ? `<div><small>VIAJES QUE TE QUEDAN</small><b>${viajes}</b></div>` : `<div><small>TIPO</small><b>${esc(tipo)}</b></div>`}<div><small>CADUCA</small><b>${esc(cad)}</b></div></div></div>`;
+      <div class="rv-panel">${viajes != null ? `<div><small>VIAJES QUE TE QUEDAN</small><b>${viajes}</b></div>` : `<div><small>TIPO</small><b>${esc(tipo)}</b></div>`}<div><small>${fin?.valida ? 'VÁLIDA HASTA' : 'CADUCA'}</small><b>${esc(cad)}</b></div></div></div>`;
   }
   function avisosHTML(c, u) {
     const s = c.avisoSaldo || { on: false, importe: 3 };
@@ -637,9 +667,10 @@ views.tarjeta = (el) => {
           <input id="av-s-imp" class="mini-input" inputmode="decimal" aria-label="Otra cantidad" placeholder="Otra" value="${[2, 3, 5, 10].includes(Number(s.importe)) ? '' : String(s.importe || '').replace('.', ',')}"></div></div>
       </div>` : '';
     // Caducidad: solo si la tarjeta caduca de verdad (hay una fecha). Sin fecha (o «no caduca») no se muestra el aviso.
-    const grupoCad = (sinCad || !u?.caducaEl) ? '' : `
+    const fin = tarjeta.fin(u);
+    const grupoCad = !fin ? '' : `
       <div class="set-group">
-        <div class="switch-row"><div><h3>Caducidad</h3><p>${u?.caducaEl ? `Caduca el ${new Date(u.caducaEl).toLocaleDateString('es-ES')}. Te aviso con antelación.` : 'Te aviso unos días antes de que caduque (cuando TUSSAM dé la fecha).'}</p></div>
+        <div class="switch-row"><div><h3>${fin.valida ? 'Validez' : 'Caducidad'}</h3><p>${fin.valida ? `Tu título vale hasta el ${new Date(fin.el).toLocaleDateString('es-ES')}` : `Caduca el ${new Date(fin.el).toLocaleDateString('es-ES')}`}. Te aviso con antelación.</p></div>
           <input class="switch" type="checkbox" id="av-c" ${k.on ? 'checked' : ''} aria-label="Recordatorio de caducidad"></div>
         <div class="field" ${k.on ? '' : 'hidden'} id="av-c-box"><label>Avisarme antes</label>
           <div class="chips-wrap">${[30, 15, 7, 3, 1].map((d) => `<button class="chip" type="button" data-dia="${d}" aria-pressed="${(k.dias || []).includes(d)}">${d === 1 ? '1 día' : d + ' días'}</button>`).join('')}</div></div>
@@ -658,7 +689,11 @@ views.tarjeta = (el) => {
     const conSaldo = llevaSaldo(tipoId, u.saldo) && u.saldo != null && !u.sinSaldoWeb;
     const viajes = conSaldo && precio ? Math.max(0, Math.floor(u.saldo / precio + 1e-9)) : null;
     const t1 = viajes != null ? ['Viajes que quedan', String(viajes)] : conSaldo ? ['Saldo', fmtEuro(u.saldo)] : ['Tipo', tipoPorId(tipoId)?.nombre || u.titulo || 'Tarjeta TUSSAM'];
-    const t2 = ['Caduca', u.sinCaducidad ? 'No caduca' : (u.caducidad || '—')];
+    // Segundo recuadro: en las de saldo, lo que cuesta cada viaje; en las demás, hasta cuándo vale (si TUSSAM lo dice)
+    const fin = tarjeta.fin(u);
+    const t2 = conSaldo && precio ? ['Cada viaje', fmtEuro(precio)]
+      : fin ? [fin.valida ? 'Válida hasta' : 'Caduca', new Date(fin.el).toLocaleDateString('es-ES')]
+        : ['Caduca', u.sinCaducidad ? 'No caduca' : (u.caducidad || '—')];
     const bajo = c.avisoSaldo?.on && u.saldo != null && u.saldo < Number(c.avisoSaldo.importe);
     return `<div class="t-res">${[t1, t2].map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join('')}</div>
       <p class="t-res-pie">${bajo ? '<b class="t-bajo">⚠ Saldo bajo</b> · ' : ''}Actualizada ${haceCuanto(u.fecha)}</p>`;
@@ -675,7 +710,7 @@ views.tarjeta = (el) => {
       ${cf ? '<div class="alert warn">TUSSAM pidió una comprobación la última vez. Abre una tarjeta y pulsa «Hacer la comprobación».</div>' : ''}
       ${cards.length ? `<div class="carrusel t-cartera">${cards.map((c) => `<button class="card-btn" type="button" data-open="${esc(c.num)}" aria-label="${esc(c.name || 'Tarjeta')} ${esc(tarjeta.fmt(c.num))}">
           ${tcardHTML(c.num, c, null, { mini: true })}</button>`).join('')}</div>
-        ${cards.length > 1 ? `<div class="t-puntos" aria-hidden="true">${cards.map((_, i) => `<i class="${i === activa ? 'on' : ''}"></i>`).join('')}<span>${activa + 1} de ${cards.length}</span></div>` : ''}
+        ${cards.length > 1 ? `<div class="t-puntos" aria-hidden="true">${cards.map((_, i) => `<i class="${i === activa ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         <div id="t-resumen">${resumenHTML(cards[activa])}</div>`
       : `<div class="empty" style="padding:16px">${ICON.nfc}<h2>Añade tu tarjeta</h2><p>${tarjeta.nfc() ? 'Acércala al móvil o escribe su número.' : 'Escribe el número que tiene detrás.'}</p></div>`}
       <div class="t-acciones">${acc('t-add', mas, 'Añadir')}${acc('', euro, 'Tarifas', '#tarifas')}${cards.length ? acc('t-act', ICON.actualizar, 'Actualizar') : ''}</div>
@@ -702,11 +737,10 @@ views.tarjeta = (el) => {
           if (i === activa) return;
           activa = i;
           el.querySelectorAll('.t-puntos i').forEach((p, k) => p.classList.toggle('on', k === i));
-          const n = $('.t-puntos span', el); if (n) n.textContent = `${i + 1} de ${cards.length}`;
           const r = $('#t-resumen', el); if (r) { r.innerHTML = resumenHTML(cards[i]); r.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => abrir(b.dataset.open); }); }
         }); }, { passive: true });
       }
-      $('#t-act', el)?.addEventListener('click', () => { const c = tarjeta.list()[activa]; if (c) abrir(c.num, { consultar: true }); });
+      $('#t-act', el)?.addEventListener('click', actualizarAqui);
       $('#t-add', el).onclick = anadirManual;
       return;
     }
@@ -831,7 +865,10 @@ views.tarjeta = (el) => {
         <section class="pz-sec"><h3>Opciones</h3><div class="opt-tiles">
           <button type="button" class="opt-tile" data-opt="ocultarNum" aria-pressed="${d.ocultarNum}"><span class="opt-ic">${svgIco('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 20L20 4"/>')}</span><span class="opt-tx"><b>Ocultar el número</b><small>Solo se ven los 4 últimos (•••• 1234)</small></span>${ok}</button>
         </div></section>
-        ${varias ? `<section class="pz-sec"><h3>Orden <span class="orden-pos" id="c-pos"></span></h3><div class="btn-row"><button class="btn ghost" type="button" data-cmv="primera">⭐ La primera</button><button class="btn ghost" type="button" data-cmv="-1">${ICON.arriba}Subir</button><button class="btn ghost" type="button" data-cmv="1">${ICON.abajo}Bajar</button></div></section>` : ''}
+        ${varias ? `<section class="pz-sec"><h3>Orden <span class="orden-pos" id="c-pos"></span></h3>
+          <div class="ord-tira" id="c-tira" aria-hidden="true"></div><div class="t-puntos ord-puntos" id="c-ptos" aria-hidden="true"></div>
+          <div class="ord-btns"><button class="btn ghost" type="button" data-cmv="-1">‹ Antes</button><button class="btn ghost" type="button" data-cmv="1">Después ›</button></div>
+          <button class="ord-primera" type="button" data-cmv="primera">Ponerla la primera</button></section>` : ''}
       </div>
       <div class="pz-panel" data-panel="diseno" hidden>
         <section class="pz-sec"><h3>Sevilla</h3><div class="dis-tiles">
@@ -904,7 +941,19 @@ views.tarjeta = (el) => {
       m.querySelectorAll('[data-dis]').forEach((b) => { b.onclick = () => { d.diseno = b.dataset.dis; marcar('[data-dis]', 'dis', d.diseno); vibrar(10); minis(); minisHolo(); preview(m); }; });
       m.querySelectorAll('[data-mc]').forEach((b) => { b.onclick = () => { d.marco = b.dataset.mc; marcar('[data-mc]', 'mc', d.marco); vibrar(10); preview(m); }; });
       m.querySelectorAll('[data-opt]').forEach((b) => { b.onclick = () => { const k = b.dataset.opt; d[k] = !d[k]; b.setAttribute('aria-pressed', d[k]); vibrar(10); preview(m); }; });
-      const posTxt = () => { const l = tarjeta.list(); const i = l.findIndex((x) => x.num === num); const p = $('#c-pos', m); if (p && i >= 0) p.textContent = `· ${i + 1} de ${l.length}`; };
+      // Orden: tira de miniaturas (la tuya en el centro y marcada), puntos, «Antes» / «Después» y «Ponerla la primera»
+      const posTxt = () => {
+        const l = tarjeta.list(); const i = l.findIndex((x) => x.num === num);
+        const p = $('#c-pos', m); if (p && i >= 0) p.textContent = `· ${i + 1} de ${l.length}`;
+        const tira = $('#c-tira', m);
+        if (tira) {
+          tira.innerHTML = l.map((x, k) => `<span class="ord-mini${k === i ? ' on' : ''}" style="${cardBackground(x, tipoDeTarjeta(x, x.ultimo))}"><b>${esc(x.name || tipoPorId(tipoDeTarjeta(x, x.ultimo))?.nombre || x.ultimo?.titulo || 'Tarjeta')}</b></span>`).join('');
+          const on = tira.querySelector('.on');
+          if (on) { const x = on.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2; try { tira.scrollTo({ left: x, behavior: quieto() ? 'auto' : 'smooth' }); } catch { tira.scrollLeft = x; } }
+        }
+        const pt = $('#c-ptos', m); if (pt) pt.innerHTML = l.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+        m.querySelectorAll('[data-cmv]').forEach((b) => { const v = b.dataset.cmv; b.disabled = (v === '-1' || v === 'primera') ? i <= 0 : i >= l.length - 1; });
+      };
       posTxt();
       m.querySelectorAll('[data-cmv]').forEach((b) => { b.onclick = () => { const v = b.dataset.cmv; tarjeta.move(num, v === 'primera' ? 'primera' : Number(v)); vibrar(12); posTxt(); }; });
       m.querySelectorAll('[data-cc]').forEach((b) => { b.onclick = () => {
