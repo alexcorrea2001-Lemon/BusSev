@@ -301,7 +301,7 @@ function resumenPasos(p, ahora) {
   return { primero: p.mins[0], ultimo: p.mins[p.mins.length - 1], sig, cada, acabado: sig == null };
 }
 /* «Hacia» pequeño y apagado, y el destino aparte (en todas las listas) */
-const haciaHTML = (destino) => `<small class="hacia">Hacia</small> <span class="dest">${esc(destino || 'Sin destino')}</span>`;
+const haciaHTML = (destino) => `<small class="hacia">Hacia</small> <span class="dest">${esc(limpiaDestino(destino) || 'Sin destino')}</span>`;
 /* Próximos autobuses según el horario (para cuando TUSSAM no da tiempos): «29 a las 06:12» */
 function proximosProgramados(codigo, d = new Date(), n = 3) {
   const pasos = pasosParada(codigo, d);
@@ -331,7 +331,7 @@ function horarioParadaHTML(codigo, d = new Date()) {
         : r.cada ? `<span>Ahora pasa cada ${r.cada} min</span>` : `<span>Próximo a las ${hhmmDe(r.sig)}</span>`;
     return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color, { href: `#linea-${encodeURIComponent(l?.numero || p.linea)}` })}<div><b>${haciaHTML(p.destino)}</b><span>Primero ${hhmmDe(r.primero)} · último ${ult}</span>${estado}</div></li>`;
   }).join('');
-  return `<details class="card p-horario"><summary><span>🕒 Horario en esta parada</span><small>hoy, ${nombreDia}</small></summary>
+  return `<details class="card p-horario"><summary><span class="p-hor-t">${VACIO_IC.reloj}Horario en esta parada</span><small>hoy, ${nombreDia}</small></summary>
     <ul class="h-lista">${filas}</ul>
     <p class="small muted">Horas a las que pasa por aquí según el horario oficial (aproximadas: con tráfico puede variar unos minutos).</p></details>`;
 }
@@ -835,14 +835,22 @@ async function api(path, { timeout, prioridad, maxEdad } = {}) {
     throw new ApiError('No hay conexión con TUSSAM. Comprueba tu conexión a internet.');
   } finally { clearTimeout(t); }
 }
+/* Los nombres de TUSSAM vienen sin tildes («Fundacion Once», «Hosp. V. Rocio»): se ponen al cargar.
+   La búsqueda no distingue tildes (norm), así que se sigue encontrando todo igual. */
+const TILDES = { Fundacion: 'Fundación', Rocio: 'Rocío', Jeronimo: 'Jerónimo', Heliopolis: 'Heliópolis', Principes: 'Príncipes', Hercules: 'Hércules',
+  Rio: 'Río', Leon: 'León', Estacion: 'Estación', Jose: 'José', Maria: 'María', Ramon: 'Ramón', Sebastian: 'Sebastián', Republica: 'República',
+  Gomez: 'Gómez', Lopez: 'López', Sanchez: 'Sánchez', Fernandez: 'Fernández', Gonzalez: 'González', Rodriguez: 'Rodríguez', Jimenez: 'Jiménez',
+  Diaz: 'Díaz', Dominguez: 'Domínguez', Benitez: 'Benítez', Colon: 'Colón', Quimica: 'Química', Biologia: 'Biología' };
+const RE_TILDES = new RegExp(`\\b(${Object.keys(TILDES).join('|')})\\b`, 'g');
+const conTildes = (t) => (typeof t === 'string' ? t.replace(RE_TILDES, (w) => TILDES[w]) : t);
 const cache = { paradasP: null, paradaByCode: new Map(), lineasP: null, lineaByNum: new Map(), rutas: new Map(), shapes: new Map() };
 function getParadas() {
-  cache.paradasP ??= api('/paradas').then((list) => { for (const p of list) cache.paradaByCode.set(p.codigo, p); return list; })
+  cache.paradasP ??= api('/paradas').then((list) => { for (const p of list) { p.nombre = conTildes(p.nombre); cache.paradaByCode.set(p.codigo, p); } return list; })
     .catch((e) => { cache.paradasP = null; throw e; });
   return cache.paradasP;
 }
 function getLineas() {
-  cache.lineasP ??= api('/lineas').then((list) => { for (const l of list) cache.lineaByNum.set(l.numero, l); return list; })
+  cache.lineasP ??= api('/lineas').then((list) => { for (const l of list) { l.nombre = conTildes(l.nombre); cache.lineaByNum.set(l.numero, l); } return list; })
     .catch((e) => { cache.lineasP = null; throw e; });
   return cache.lineasP;
 }
@@ -1157,6 +1165,8 @@ function badge(label, color, { sm = false, href = null } = {}) {
   const tag = href ? 'a' : 'span';
   return `<${tag} class="badge${sm ? ' sm' : ''}" ${href ? `href="${esc(href)}"` : ''} style="background:${c};color:${textOn(c)}" aria-label="Línea ${esc(label)}">${esc(label)}</${tag}>`;
 }
+// Solo para enseñarlo: el dato se guarda tal cual (los avisos lo comparan, también en Android)
+const limpiaDestino = (d) => String(d ?? '').replace(/\s*[.·,]+\s*$/, '').replace(/\s{2,}/g, ' ').trim();
 function groupArrivals(tiempos) {
   const g = new Map();
   for (const t of tiempos || []) {
@@ -1242,7 +1252,7 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     const barra = fav ? `<i class="arr-bar${first.tiempo_minutos <= 1 ? ' ya' : ''}" aria-hidden="true"><b style="width:${lleno}%"></b></i>` : '';
     return `<li class="arr${codigo ? ' tappable' : ''}" aria-label="${esc(label)}${codigo ? '. Toca para crear un aviso de llegada' : ''}"${av}>
       ${badge(g.linea, g.color)}
-      <div class="arr-dest"><small class="hacia">Hacia</small><b>${esc(g.destino || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+      <div class="arr-dest"><small class="hacia">Hacia</small><b>${esc(limpiaDestino(g.destino) || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
       <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
     </li>`;
   }).join('');
@@ -3208,7 +3218,7 @@ views.parada = (el, codigo) => {
     // Debajo del nombre, en una línea: tu emoji y nombre (si es favorita) · número · dirección
     const f = favs.get(codigo);
     const mio = f?.alias || claveIcono(f?.emoji) ? `<span class="p-mio">${iconoSitioSVG(f.emoji)}${esc(f.alias || '')}</span>` : '';
-    const sub = [mio, `<span class="p-num">${esc(codigo)}</span>`].filter(Boolean).join('<span class="p-sep">·</span>');
+    const sub = [mio, `<span class="p-num">${esc(codigo)}</span>`].filter(Boolean).join('');
     const dir = info.direccion_completa ? `<p class="p-dir">${esc(info.direccion_completa)}</p>` : '';
     return { fb, html: backHead(`<div class="grow"><h2>${esc(info.nombre)}</h2><p class="p-sub">${sub}<span class="p-rec" id="p-rec"></span></p>${dir}${acc}</div>${fb.html}`) };
   }
@@ -3221,7 +3231,7 @@ views.parada = (el, codigo) => {
       f ? `<button class="p-bt" type="button" data-edit-fav="${esc(codigo)}">${ICON.edit}<span>Personalizar</span></button>`
         : `<button class="p-bt" type="button" id="p-guardar">${ICON.star}<span>Guardar</span></button>`,
       !settings.modoSencillo && info?.latitud ? `<button class="p-bt" type="button" id="p-ruta">${ICON.route}<span>Cómo llegar</span></button>` : '',
-      `<button class="p-bt" type="button" id="p-avisar"><span class="p-bt-ico" aria-hidden="true">🔔</span><span>Avisar</span></button>`,
+      `<button class="p-bt" type="button" id="p-avisar">${ARR_IC.campana}<span>Avisar</span></button>`,
     ].filter(Boolean);
     box.innerHTML = `<div class="p-bts" style="--n:${bts.length}">${bts.join('')}</div>`;
     $('#p-ruta', box)?.addEventListener('click', () => irARuta({ tipo: 'parada', nombre: info.nombre, pos: [info.latitud, info.longitud], codigo }));
@@ -3328,7 +3338,7 @@ views.parada = (el, codigo) => {
     if (rec) {
       // El «·» va pegado a la primera línea (si no, al partir la fila se queda solo)
       const bs = todas.map((n) => badge(et(n), lineaFor(n)?.color, { sm: true, href: `#linea-${encodeURIComponent(n)}` }));
-      setHTML(rec, bs.length ? `<span class="p-nw"><span class="p-sep">·</span>${bs[0]}</span>${bs.slice(1).join('')}` : '');
+      setHTML(rec, bs.join(''));
     }
     if (!chips) { box.hidden = true; return; }
     setHTML(box, chips);

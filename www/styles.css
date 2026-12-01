@@ -2055,3 +2055,8 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .seg.letras button[data-v="atkinson"] { font-family: "Atkinson", system-ui, sans-serif; }
 .seg.letras button[data-v="nunito"] { font-family: "Nunito", system-ui, sans-serif; }
 .seg.letras button[data-v="lexend"] { font-family: "Lexend", system-ui, sans-serif; }
+/* ================= v2.0.12 Parada (opción A) ================= */
+.p-bt svg { color: var(--accent); }
+.p-sub { gap: 6px; }
+.p-horario summary .p-hor-t { display: inline-flex; align-items: center; gap: 10px; }
+.p-horario summary .p-hor-t svg { width: 22px; height: 22px; flex: none; }
