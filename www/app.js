@@ -30,6 +30,7 @@ const DEFAULTS = {
 const settings = { ...DEFAULTS, ...store.get('settings', {}) };
 if (!['oscuro', 'claro', 'tema', 'satelite'].includes(settings.mapStyle)) settings.mapStyle = 'oscuro';
 if (settings.fondo === 'niebla') settings.fondo = 'azulejo';
+if (settings.fondo === 'cafe') settings.fondo = 'pizarra';   // el fondo «Café» ya no está: pasa al oscuro neutro
 if (settings.color === 'azulejo') settings.color = 'azul';
 const saveSettings = () => store.set('settings', settings);
 
@@ -61,7 +62,6 @@ const FONDOS = {
   pizarra: { label: 'Pizarra',      base: 'dark',  bg: '#1a1d21', surface: '#24282e', s2: '#2e333a', line: '#3a4048', muted: '#a0a7b1' },
   bosque:  { label: 'Bosque',       base: 'dark',  bg: '#0f1712', surface: '#18241c', s2: '#213027', line: '#2c3e33', muted: '#98ab9e' },
   vino:    { label: 'Vino',         base: 'dark',  bg: '#1a0f13', surface: '#26171d', s2: '#322028', line: '#432b35', muted: '#b79aa6' },
-  cafe:    { label: 'Café',         base: 'dark',  bg: '#17120e', surface: '#231b15', s2: '#2e241c', line: '#3d3026', muted: '#b0a091' },
   negro:   { label: 'Negro puro',   base: 'dark',  bg: '#000000', surface: '#0e0e10', s2: '#18181b', line: '#26262b', muted: '#9a9aa3' },
 };
 /* «Como mi móvil»: Android 12+ da los colores de tu fondo de pantalla. Se guardan para que al abrir no parpadee. */
@@ -490,6 +490,7 @@ function applyTheme() {
   root.style.setProperty('--accent-soft', pal[1]);
   root.style.setProperty('--on-accent', pal[2]);
   root.classList.toggle('a-letra', !!settings.letraGrande);
+  if (settings.letra && settings.letra !== 'atkinson') root.dataset.letra = settings.letra; else delete root.dataset.letra;
   root.style.setProperty('--escala-texto', settings.escalaTexto || 1.22);
   root.classList.toggle('a-contraste', !!settings.altoContraste);
   root.classList.toggle('a-quieto', quieto());
@@ -3639,14 +3640,17 @@ views.ajustes = (el, cat) => {
     const S = {
       apariencia: () => `<div class="set-group"><h3>Tema</h3>${segBtns('theme', [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']], settings.theme)}
         <p>Automático sigue el modo claro u oscuro de tu móvil. El oscuro gasta menos batería en pantallas OLED.</p></div>
+      <div class="set-group"><h3>Tipo de letra</h3>${segBtns('letra', [['atkinson', 'Atkinson'], ['nunito', 'Nunito'], ['lexend', 'Lexend']], settings.letra || 'atkinson').replace('class="seg"', 'class="seg letras"')}
+        <p>Atkinson es la de siempre, pensada para leerse muy bien. Nunito es más redondeada y Lexend, más abierta. Las horas y los números de línea no cambian.</p></div>
       <div class="set-group">
         ${sw('tematicaAuto', settings.tematicaAuto, 'Temáticas en fechas festivas', `Cambia sola en Navidad, Semana Santa, Feria y Halloween, con sorpresas el día de Navidad, Nochevieja, Año Nuevo y Reyes. Ahora: <b>${esc(TEMATICAS[tem].nombre)}</b>.`)}
         <div class="tem-grid">${Object.entries(TEMATICAS).map(([k, t]) => `<button type="button" class="tem${tem === k ? ' on' : ''}" data-tem="${k}" aria-pressed="${!settings.tematicaAuto && settings.tematica === k}">
           <span class="tem-prev" data-t="${k}"><img src="/img/buses/${t.bus}.webp" alt="" loading="lazy"></span><b>${esc(t.nombre)}</b>
           <small>${k === 'normal' ? 'Resto del año' : F[k] ? prox(k) : 'Cuando tú quieras'}</small></button>`).join('')}</div>
         <p>Toca una para ponerla a mano (se queda hasta que vuelvas a activar el cambio automático). Las fechas de la Feria se calculan a partir de la Semana Santa; si un año no coinciden, ponla a mano.</p>
-        <div class="dia-prueba"><b>Ver los días especiales de Navidad</b><small>Solo para ver cómo quedan: vuelve a lo de siempre al cerrar la app.</small>
-          <div class="chips">${[['papanoel', '🎅 Navidad'], ['nochevieja', '🍇 Nochevieja'], ['anonuevo', '🎆 Año Nuevo'], ['reyes', '👑 Reyes']].map(([k, t]) => `<button type="button" class="chip${pruebaDia === k ? ' on' : ''}" data-dia="${k}" aria-pressed="${pruebaDia === k}">${t}</button>`).join('')}${pruebaDia ? '<button type="button" class="chip" data-dia="">Quitar</button>' : ''}</div></div>
+        <div class="dia-prueba"><div class="dp-cab"><b>Días especiales de Navidad</b>${pruebaDia ? '<button type="button" class="dp-quitar" data-dia="">Quitar</button>' : ''}</div>
+          <div class="dp-grid">${[['papanoel', '🎅', 'Navidad', '25 dic'], ['nochevieja', '🍇', 'Nochevieja', '31 dic'], ['anonuevo', '🎆', 'Año Nuevo', '1 ene'], ['reyes', '👑', 'Reyes', '6 ene']].map(([k, e, t, f]) => `<button type="button" class="dp-dia${pruebaDia === k ? ' on' : ''}" data-dia="${k}" aria-pressed="${pruebaDia === k}"><span class="dp-e" aria-hidden="true">${e}</span><b>${t}</b><small>${f}</small></button>`).join('')}</div>
+          <small class="dp-nota">Toca uno para ver cómo queda. Vuelve a lo de siempre al cerrar la app.</small></div>
         ${sw('vehiculosFiesta', settings.vehiculosFiesta, 'Vehículos de fiesta en el mapa', `Cambia los autobuses del mapa según la temática: pasos en Semana Santa, coches de caballos en la Feria, coches de miedo en Halloween, carrozas en Navidad y, el resto del año, el «Butano», el autobús naranja de TUSSAM de toda la vida. Cada autobús lleva uno al azar. Con la Expo 92 sale siempre su autobús.${VEHICULOS_FIESTA[tem] ? ` Ahora: <b>${esc(VEHICULOS_FIESTA[tem].nombre)}</b>.` : ''}`)}</div>
       <div class="set-group"><h3>Color de la app</h3>
         <div class="swatches">${Object.entries(PALETTES).sort(([a], [b]) => (b === 'movil') - (a === 'movil')).map(([k, p]) => `<button class="swatch${p.movil ? ' swatch-movil' : ''}" type="button" data-color="${k}" aria-pressed="${settings.color === k}" aria-label="${p.label}" style="background:${p[resolvedTheme][0]};color:${p[resolvedTheme][2]}">${settings.color === k ? ICON.check : ''}</button>`).join('')}</div>
@@ -3778,7 +3782,7 @@ views.ajustes = (el, cat) => {
       if (k === 'escalaTexto') settings.letraGrande = Number(b.dataset.v) > 1;
       saveSettings();
       if (k === 'sonidoAviso' && isNative()) window.Capacitor?.nativePromise?.('BusSevApariencia', 'probarSonido', { sonido: b.dataset.v }).catch(() => null);
-      if (k === 'theme' || k === 'mapStyle' || k === 'escalaTexto' || k === 'ahorroBateria') applyTheme();
+      if (k === 'theme' || k === 'mapStyle' || k === 'escalaTexto' || k === 'ahorroBateria' || k === 'letra') applyTheme();
       if (k === 'escalaTexto') requestAnimationFrame(ajustarPestanas);
       if (k === 'avisosTussam' && b.dataset.v !== 'no' && isNative()) window.avisos?.permisoOk?.();
       render();

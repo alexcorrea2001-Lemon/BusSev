@@ -3,6 +3,10 @@
 
 @font-face { font-family: "Atkinson"; src: url("/fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Atkinson"; src: url("/fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Nunito"; src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Lexend"; src: url("/fonts/lexend-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Lexend"; src: url("/fonts/lexend-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; src: url("/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 @font-face { font-family: "Barlow Condensed"; src: url("/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
@@ -2021,3 +2025,29 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .fb-btns .btn, .fb-elegir { cursor: pointer; justify-content: center; text-align: center; }
 .fb-quitar { color: var(--warn, #e5484d); }
 .hl-mini .tc-holo.h-destello .hf i { transform: translate3d(64px, 0, 0); }   /* en la miniatura, la franja quieta y a la vista */
+/* Días especiales de Navidad: cuadrícula de 2×2 como las temáticas */
+.dia-prueba { gap: 10px; padding: 12px; }
+.dp-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dp-cab b { font-size: 15px; }
+.dp-quitar { border: 0; background: none; color: var(--accent); font: 600 14px var(--font-body); cursor: pointer; padding: 4px; }
+.dp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dp-dia { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid transparent; background: var(--surface); color: inherit; cursor: pointer; font: inherit; }
+.dp-dia .dp-e { grid-row: span 2; font-size: 24px; line-height: 1; }
+.dp-dia b { font-size: 14px; }
+.dp-dia small { font-size: 12px; color: var(--muted); }
+.dp-dia.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.dp-nota { color: var(--muted); font-size: 12.5px; }
+/* «Tu año en BusSev» en el Pasaporte (1 dic – 15 ene) */
+.wr-ent { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 18px 16px 18px 20px; border-radius: 22px; color: #fff; text-decoration: none;
+  background: radial-gradient(circle at 92% 6%, rgb(255 255 255 / .16) 0 46px, transparent 47px), radial-gradient(circle at 74% 112%, rgb(255 255 255 / .12) 0 38px, transparent 39px), linear-gradient(115deg, #2b1a6e 0%, #6a2bb0 55%, #c8457e 100%); box-shadow: var(--shadow); }
+.wr-t-n { font: 800 44px/1 var(--font-body); letter-spacing: -.02em; flex: none; }
+.wr-t-tx { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.wr-t-tx b { font-size: 18px; }
+.wr-t-tx small { font-size: 14px; opacity: .85; line-height: 1.35; }
+.wr-ent svg { width: 22px; height: 22px; flex: none; opacity: .85; }
+/* Tipo de letra elegido en Ajustes (las horas, los números de línea y los estilos especiales de las tarjetas no cambian) */
+:root[data-letra="nunito"] { --font-body: "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root[data-letra="lexend"] { --font-body: "Lexend", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.seg.letras button[data-v="atkinson"] { font-family: "Atkinson", system-ui, sans-serif; }
+.seg.letras button[data-v="nunito"] { font-family: "Nunito", system-ui, sans-serif; }
+.seg.letras button[data-v="lexend"] { font-family: "Lexend", system-ui, sans-serif; }

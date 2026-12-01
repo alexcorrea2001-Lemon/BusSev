@@ -368,10 +368,10 @@ views.pasaporte = (el) => {
     const viajes = s.viajes.slice(-8).reverse();
     el.innerHTML = `<div class="stack view-anim">
       <div class="detail-head"><a class="back" href="#tarjeta" data-back aria-label="Volver">${ICON.back}</a><div><h1>Pasaporte de Sevilla</h1><p>Sellos y medallas por tus viajes en bus.</p></div></div>
+      ${window.anio?.entradaHTML?.() || ''}
       <section class="ps-portada"><span class="ps-escudo grande">${pic('torre', '#e9c77b', 1.6).replace('<g ', '<svg viewBox="0 0 24 24"><g ').replace(/<\/g>$/, '</g></svg>')}</span>
         <div><b>${r.sellos} de ${LUGARES.length} sellos · ${r.medallas} de ${MEDALLAS.length} medallas</b><small>${r.viajes} ${r.viajes === 1 ? 'viaje verificado' : 'viajes verificados'}</small>
         <span class="ps-barra"><i style="width:${Math.round(100 * (r.sellos + r.medallas) / total)}%"></i></span></div></section>
-      ${window.anio?.entradaHTML?.() || ''}
       <div class="alert ps-como">${settings.contarViajes === false
         ? 'Tienes apagado <b>«Contar mis viajes»</b> (Ajustes → Pasaporte). Así solo cuentan los viajes con «Me subo a este: avísame al bajar».'
         : 'Tus viajes <b>cuentan solos</b>: abre BusSev en la parada para ver cuánto le falta a tu bus, como siempre, y súbete. El móvil comprueba que de verdad vas en ese autobús (llegaba a tu parada y vas por su recorrido, a la par que él) y, al bajarte, te da los sellos y medallas que ganes.'}</div>

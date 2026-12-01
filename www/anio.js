@@ -432,9 +432,12 @@ anio.bannerHTML = function bannerHTML() {
     <span class="wr-banner-n">${y}</span>
     <span class="wr-banner-tx"><b>${visto ? 'Vuelve a ver tu año' : '✨ Ya está aquí tu año'}</b><small>${visto ? 'Y compártelo cuando quieras' : 'Tus paradas, tus líneas y qué viajero eres'}</small></span>${ICON.chev}</a>`;
 };
+/* En el Pasaporte, encima de los sellos: una tarjeta que se ve que se toca. Solo del 1 de diciembre al 15 de enero
+   (como el aviso de Favoritas); el resto del año no sale. */
 anio.entradaHTML = function entradaHTML() {
+  if (!this.temporada()) return '';
   const y = this.anioResumen();
-  return `<a class="btn ghost block wr-entrada" href="#tuano">✨ ${this.temporada() ? `Tu ${y} en BusSev` : `Tu ${y} en BusSev, hasta ahora`}</a>`;
+  return `<a class="wr-ent" href="#tuano"><span class="wr-t-n">${y}</span><span class="wr-t-tx"><b>Tu año en BusSev</b><small>Tus paradas, tus líneas y qué viajero eres</small></span>${ICON.chev}</a>`;
 };
 window.addEventListener('hashchange', () => { if (location.hash === '#tuano') store.set('anioVisto', anio.anioResumen()); });
 
