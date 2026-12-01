@@ -301,7 +301,7 @@ function resumenPasos(p, ahora) {
   return { primero: p.mins[0], ultimo: p.mins[p.mins.length - 1], sig, cada, acabado: sig == null };
 }
 /* «Hacia» pequeño y apagado, y el destino aparte (en todas las listas) */
-const haciaHTML = (destino) => `<small class="hacia">Hacia</small> <span class="dest">${esc(limpiaDestino(destino) || 'Sin destino')}</span>`;
+const haciaHTML = (destino) => `<span class="dest">${esc(limpiaDestino(destino) || 'Sin destino')}</span>`;   // sin la palabra «Hacia»
 /* Próximos autobuses según el horario (para cuando TUSSAM no da tiempos): «29 a las 06:12» */
 function proximosProgramados(codigo, d = new Date(), n = 3) {
   const pasos = pasosParada(codigo, d);
@@ -1253,7 +1253,7 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     const barra = fav ? `<i class="arr-bar${first.tiempo_minutos <= 1 ? ' ya' : ''}" aria-hidden="true"><b style="width:${lleno}%"></b></i>` : '';
     return `<li class="arr${codigo ? ' tappable' : ''}" aria-label="${esc(label)}${codigo ? '. Toca para crear un aviso de llegada' : ''}"${av}>
       ${badge(g.linea, g.color)}
-      <div class="arr-dest"><small class="hacia">Hacia</small><b>${esc(limpiaDestino(g.destino) || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
+      <div class="arr-dest"><b>${esc(limpiaDestino(g.destino) || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
       <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
     </li>`;
   }).join('');

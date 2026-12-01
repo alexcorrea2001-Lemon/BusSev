@@ -571,7 +571,7 @@ details.set-group[open] > summary::after { transform: rotate(-90deg); }
 .av-punto { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; }
 /* Filtro de líneas en la parada */
 .lf-tit { font-size: 13px; color: var(--muted); font-weight: 600; }
-.lf-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.lf-chips { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x pan-y; scrollbar-width: none; padding: 2px 0; }   /* solo de lado: antes también subía y bajaba unos píxeles al tocarla */
 .lf-chips::-webkit-scrollbar { display: none; }
 .lchip { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
 .lchip i { width: 10px; height: 10px; border-radius: 50%; background: var(--lc); }
