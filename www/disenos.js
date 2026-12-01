@@ -378,37 +378,124 @@ const semanasantanazarenos = arte((u) => {
     ${veloRect(u)}`;
 });
 
-/* ---- v2.0.7: cinco dibujos nuevos (hechos a 344×216 y escalados a la tarjeta) ---- */
-const esc2 = (u, cuerpo, fondo) => `<defs>${fondo || ''}${velo(u)}</defs><g transform="scale(1.1628 1.1574)">${cuerpo}</g>${veloRect(u)}`;
-const cieloAzul = (u) => lg(u('a'), 1, 0, [[0, '#3b5588'], [1, '#5d8fc2']]);
-const naranjos = arte((u) => esc2(u, `<rect width="344" height="216" fill="url(#${u('a')})"/>
-  <ellipse cx="300" cy="36" rx="22" ry="7" fill="#fff" opacity=".85"/><ellipse cx="316" cy="32" rx="14" ry="6" fill="#fff" opacity=".85"/><ellipse cx="190" cy="52" rx="16" ry="5" fill="#fff" opacity=".7"/>
-  <rect x="0" y="182" width="344" height="34" fill="#3c6f58" opacity=".55"/>
-  <rect x="268" y="120" width="12" height="70" fill="#6b4a2f"/><circle cx="274" cy="92" r="52" fill="#2f7d4f"/><circle cx="246" cy="112" r="34" fill="#3b9560"/><circle cx="304" cy="110" r="32" fill="#3b9560"/>
-  <g fill="#f28c1b"><circle cx="252" cy="86" r="7"/><circle cx="284" cy="70" r="7"/><circle cx="300" cy="102" r="7"/><circle cx="262" cy="118" r="7"/><circle cx="318" cy="124" r="6"/><circle cx="236" cy="104" r="6"/></g>
-  <g fill="#fff"><circle cx="270" cy="96" r="3"/><circle cx="292" cy="86" r="3"/><circle cx="248" cy="70" r="3"/><circle cx="312" cy="96" r="3"/></g>`, cieloAzul(u)));
-const alcazar = arte((u) => esc2(u, `<rect width="344" height="216" fill="#1f3f7a"/><rect width="344" height="40" fill="#2b5aa3"/>
-  <rect x="120" y="100" width="224" height="116" fill="#f1e2c0"/><g fill="#d3a35b"><rect x="120" y="96" width="224" height="8"/><rect x="120" y="196" width="224" height="20"/></g>
-  <g fill="#1f3f7a"><path d="M140,196v-52a22,22 0 0 1 44,0v52z"/><path d="M200,196v-52a22,22 0 0 1 44,0v52z"/><path d="M260,196v-52a22,22 0 0 1 44,0v52z"/></g>
-  <g fill="#e9c98f"><rect x="184" y="120" width="16" height="76"/><rect x="244" y="120" width="16" height="76"/><rect x="304" y="120" width="12" height="76"/></g>
-  <g fill="#c98b3a"><circle cx="162" cy="126" r="4"/><circle cx="222" cy="126" r="4"/><circle cx="282" cy="126" r="4"/></g>`));
-const abanico = arte((u) => esc2(u, `<rect width="344" height="216" fill="#2b1118"/><g fill="#3a1a24" opacity=".7"><circle cx="30" cy="30" r="3"/><circle cx="70" cy="70" r="3"/><circle cx="30" cy="110" r="3"/><circle cx="70" cy="150" r="3"/><circle cx="30" cy="190" r="3"/></g>
-  <g transform="translate(250 190)"><path d="M0,0 L-96,-70 A120,120 0 0 1 96,-70 Z" fill="#c8102e"/>
-  <g stroke="#2b1118" stroke-width="2.5"><path d="M0,0L-78,-95M0,0L-48,-110M0,0L-16,-118M0,0L16,-118M0,0L48,-110M0,0L78,-95"/></g>
-  <path d="M-96,-70 A120,120 0 0 1 96,-70" fill="none" stroke="#f3d27a" stroke-width="5"/><circle cx="0" cy="0" r="9" fill="#f3d27a"/></g>
-  <g transform="translate(196 52)"><g fill="#e0475f"><circle cx="0" cy="-9" r="8"/><circle cx="9" cy="0" r="8"/><circle cx="0" cy="9" r="8"/><circle cx="-9" cy="0" r="8"/></g><circle r="6" fill="#8d1230"/></g>`));
-const santacruz = arte((u) => esc2(u, `<rect width="344" height="216" fill="#f4ead8"/>
-  <rect x="150" y="0" width="194" height="216" fill="#fffaf0"/><rect x="150" y="150" width="194" height="66" fill="#e4d8c0"/>
-  <path d="M200,150v-70a30,30 0 0 1 60,0v70z" fill="#2b4a7a"/><g stroke="#f4ead8" stroke-width="3"><path d="M215,150v-70M230,150v-82M245,150v-70M200,110h60"/></g>
-  <rect x="188" y="150" width="84" height="8" fill="#1f3358"/>
-  <g fill="#2f5da8"><path d="M190,176h16l-3,22h-10z"/><path d="M230,176h16l-3,22h-10z"/><path d="M270,176h16l-3,22h-10z"/></g>
-  <g fill="#d8344a"><circle cx="198" cy="170" r="7"/><circle cx="212" cy="172" r="6"/><circle cx="238" cy="170" r="7"/><circle cx="252" cy="172" r="6"/><circle cx="278" cy="170" r="7"/></g>
-  <g fill="#3b8a4f"><ellipse cx="204" cy="176" rx="8" ry="3"/><ellipse cx="244" cy="176" rx="8" ry="3"/><ellipse cx="284" cy="176" rx="8" ry="3"/></g>`));
-const autobus = arte((u) => esc2(u, `<rect width="344" height="216" fill="url(#${u('a')})"/>
-  <g fill="#2d4a7e" opacity=".75"><rect x="160" y="90" width="26" height="90"/><rect x="190" y="70" width="22" height="110"/><rect x="216" y="104" width="30" height="76"/><rect x="250" y="80" width="24" height="100"/><rect x="278" y="100" width="40" height="80"/></g>
-  <rect x="0" y="176" width="344" height="40" fill="#23283a"/><g fill="#f2c200"><rect x="10" y="194" width="28" height="4"/><rect x="60" y="194" width="28" height="4"/><rect x="110" y="194" width="28" height="4"/></g>
-  <g transform="translate(120 100)"><rect width="190" height="76" rx="12" fill="#d41c2b"/><rect x="10" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="42" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="74" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="106" y="12" width="26" height="26" rx="5" fill="#fff"/><rect x="144" y="12" width="36" height="42" rx="5" fill="#fff"/><rect x="0" y="56" width="190" height="6" fill="#a8121e"/>
-  <circle cx="44" cy="76" r="13" fill="#1a1d29"/><circle cx="44" cy="76" r="6" fill="#9aa0b3"/><circle cx="146" cy="76" r="13" fill="#1a1d29"/><circle cx="146" cy="76" r="6" fill="#9aa0b3"/></g>`, cieloAzul(u)));
+/* ---- v2.0.9: cinco dibujos más, con el mismo estilo cartel que la Giralda o la Torre del Oro ---- */
+const reja = (x, y, w, h) => `<g stroke="${CP.mor}" stroke-width="1.3" fill="none"><rect x="${x}" y="${y}" width="${w}" height="${h}"/>${Array.from({ length: Math.floor(w / 5) }, (_, k) => `<path d="M${x + 5 + k * 5} ${y} v${h}"/>`).join('')}<path d="M${x} ${y + h * 0.5} h${w}"/></g>`;
+const maceta = (x, y, flor = CP.rojo) => `<path d="M${x - 5} ${y} h10 l-1.6 8 h-6.8z" fill="#C4673A"/><g fill="#3F7A45"><ellipse cx="${x - 4}" cy="${y - 1}" rx="4" ry="2"/><ellipse cx="${x + 4}" cy="${y - 1}" rx="4" ry="2"/></g><g fill="${flor}"><circle cx="${x - 3}" cy="${y - 4}" r="2.6"/><circle cx="${x + 2.5}" cy="${y - 5}" r="2.8"/><circle cx="${x}" cy="${y - 1.5}" r="2.2"/></g>`;
+const farola = (x, y, h) => `<g fill="${CP.mor}"><rect x="${x - 1.4}" y="${y - h}" width="2.8" height="${h}"/><rect x="${x - 4}" y="${y - 3}" width="8" height="3"/><path d="M${x - 6} ${y - h} h12 l-2 -12 h-8z"/><path d="M${x - 3} ${y - h - 12} h6 l-3 -4z"/></g><path d="M${x - 4.4} ${y - h - 1.5} h8.8 l-1.5 -9 h-5.8z" fill="${CP.ama}" opacity=".9"/>`;
+
+/* Naranjos: una calle encalada con sus rejas y balcones, una farola y tres naranjos cargados delante */
+const naranjos = arte((u) => {
+  const C = CP;
+  return `${cielo(u)}${nube(240, 34, 52)}${nube(340, 22, 40)}${nube(300, 70, 30)}
+    <rect x="200" y="96" width="92" height="160" fill="${C.crema}"/><rect x="200" y="96" width="8" height="160" fill="${C.sombra}"/><rect x="198" y="92" width="96" height="6" fill="${C.ama}"/>
+    <rect x="292" y="72" width="112" height="184" fill="#F3E3C2"/><rect x="292" y="72" width="8" height="184" fill="${C.sombra}"/><rect x="290" y="68" width="116" height="6" fill="${C.rojo}"/>
+    ${ventanaC(218, 112, 18, 34, C.mor, '#25142f')}${reja(215, 128, 24, 20)}${ventanaC(258, 112, 18, 34, C.mor, '#25142f')}${reja(255, 128, 24, 20)}
+    <rect x="312" y="96" width="34" height="44" fill="${C.mor}"/><rect x="306" y="138" width="46" height="4" fill="${C.ama}"/>${reja(308, 122, 42, 16)}${maceta(318, 120)}${maceta(338, 120, '#E85A9A')}
+    <rect x="362" y="96" width="30" height="44" fill="${C.mor}"/><rect x="358" y="138" width="38" height="4" fill="${C.ama}"/>${reja(360, 122, 34, 16)}${maceta(377, 120)}
+    <path d="M330 256 v-54 a16 16 0 0 1 32 0 v54z" fill="${C.mor}"/><path d="M330 256 v-54 a16 16 0 0 1 32 0 v54z" fill="none" stroke="${C.ama}" stroke-width="2.5"/>
+    <rect x="180" y="226" width="230" height="30" fill="#E2C48A"/><rect x="180" y="226" width="230" height="3" fill="${C.sombra}"/>
+    ${farola(300, 226, 60)}
+    <rect x="243" y="196" width="5" height="34" fill="${C.mor}"/><rect x="368" y="200" width="5" height="30" fill="${C.mor}"/>
+    ${naranjo(246, 186, 26, 8)}${naranjo(372, 190, 23, 7)}${naranjo(206, 214, 16, 4)}
+    ${veloCartel(u)}`;
+});
+
+/* Arcos del Alcázar: el patio con sus arcos lobulados, la yesería, el zócalo de azulejos y la alberca */
+const alcazar = arte((u) => {
+  const C = CP;
+  const arco = (x, w, y, h) => {   // arco lobulado mudéjar
+    const r = w / 2, l = r / 3;
+    return `<path d="M${x} ${y + h} V${y + r} q0 -${l} ${l} -${l} q0 -${l} ${l} -${l} q${l * 0.5} -${l * 0.9} ${r - 2 * l} -${l * 0.9} q${l} 0 ${r - 2 * l + l * 0.5} 0 q${l * 0.5} ${l * 0.9 - l * 0.9} ${r - 2 * l} ${l * 0.9} q${l} 0 ${l} ${l} q${l} 0 ${l} ${l} V${y + h}z" fill="#2a1838"/>`;
+  };
+  const rombos = (x, y, w, h) => { let o = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.celeste}"/>`; for (let k = 0; k < w; k += 10) o += `<path d="M${x + k} ${y + h / 2} l5 -${h / 2} l5 ${h / 2} l-5 ${h / 2}z" fill="${k % 20 ? C.azul : C.ama}"/>`; return o; };
+  return `${cielo(u)}${nube(250, 26, 46)}${nube(350, 40, 36)}
+    <rect x="180" y="58" width="230" height="142" fill="${C.crema}"/><rect x="180" y="58" width="230" height="10" fill="${C.ama}"/>
+    <g fill="${C.sombra}">${Array.from({ length: 22 }, (_, k) => `<path d="M${182 + k * 10.5} 70 l5 8 l5 -8z"/>`).join('')}</g>
+    ${[192, 262, 332].map((x) => `${arco(x, 58, 96, 104)}<path d="M${x - 2} 92 h62" stroke="${C.ama}" stroke-width="2"/>`).join('')}
+    ${[186, 252, 322, 392].map((x) => `<rect x="${x}" y="96" width="8" height="104" fill="${C.sombra}"/><rect x="${x - 2}" y="94" width="12" height="5" fill="${C.ama}"/>`).join('')}
+    ${[192, 262, 332].map((x) => `<g fill="none" stroke="${C.ama}" stroke-width="1" opacity=".55">${Array.from({ length: 5 }, (_, k) => `<path d="M${x + 6 + k * 11} 80 l5 6 l5 -6"/>`).join('')}</g>`).join('')}
+    ${rombos(180, 186, 230, 14)}
+    <rect x="180" y="200" width="230" height="56" fill="#E2C48A"/>
+    <rect x="200" y="212" width="200" height="30" rx="3" fill="${C.agua}"/><rect x="200" y="212" width="200" height="4" fill="${C.azul}"/>
+    <g fill="#2a1838" opacity=".35">${[221, 291, 361].map((x) => `<path d="M${x - 22} 216 h44 v8 q-22 10 -44 0z"/>`).join('')}</g>
+    <g stroke="#fff" stroke-opacity=".45" stroke-width="1.2">${[[220, 228, 22], [300, 234, 30], [350, 226, 18]].map(([x, y, w]) => `<path d="M${x} ${y} h${w}"/>`).join('')}</g>
+    ${naranjo(196, 210, 18, 5)}${palmeraC(392, 214, 70, 1.2)}
+    ${veloCartel(u)}`;
+});
+
+/* Abanico: un abanico de feria abierto, con varillas de nácar, flores pintadas y puntilla, un clavel y lunares */
+const abanico = arte((u) => {
+  const cx = 292, cy = 214, R = 128, a0 = -160, a1 = -20, n = 14;
+  const pt = (a, r) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
+  let pliegues = '', varillas = '', flores = '', encaje = '';
+  for (let k = 0; k < n; k++) {
+    const aa = a0 + (a1 - a0) * k / n, ab = a0 + (a1 - a0) * (k + 1) / n;
+    const [x1, y1] = pt(aa, R), [x2, y2] = pt(ab, R), [x3, y3] = pt(ab, 46), [x4, y4] = pt(aa, 46);
+    pliegues += `<path d="M${x4.toFixed(1)} ${y4.toFixed(1)} L${x1.toFixed(1)} ${y1.toFixed(1)} A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${x3.toFixed(1)} ${y3.toFixed(1)}Z" fill="${k % 2 ? '#C8102E' : '#B00C27'}"/>`;
+    const [vx, vy] = pt(aa, 50); varillas += `<path d="M${cx} ${cy} L${vx.toFixed(1)} ${vy.toFixed(1)}" stroke="#F1E4CF" stroke-width="3"/>`;
+    const [ex, ey] = pt((aa + ab) / 2, R + 1); encaje += `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="5.2" fill="none" stroke="#F8EFDD" stroke-width="1.6"/>`;
+  }
+  for (const [a, r, c] of [[-128, 90, '#F8EFDD'], [-96, 98, '#F2B21B'], [-66, 88, '#F8EFDD'], [-112, 66, '#F2B21B'], [-80, 70, '#F8EFDD'], [-48, 72, '#F2B21B']]) {
+    const [fx, fy] = pt(a, r);
+    flores += `<g transform="translate(${fx.toFixed(1)} ${fy.toFixed(1)})"><g fill="${c}">${[0, 72, 144, 216, 288].map((g) => `<ellipse cx="0" cy="-5" rx="3.2" ry="5" transform="rotate(${g})"/>`).join('')}</g><circle r="2.6" fill="#7a0a1c"/></g>
+      <path d="M${(fx - 10).toFixed(1)} ${(fy + 6).toFixed(1)} q6 -2 9 -6" stroke="#3F7A45" stroke-width="2" fill="none"/>`;
+  }
+  const [gx1, gy1] = pt(a0, R + 4), [gx2, gy2] = pt(a1, R + 4);
+  return `<defs>${lg(u('c'), 1, 1, [[0, '#3a0d18'], [1, '#1c060c']])}${velo(u, '#12030a', 0.55)}</defs><rect width="400" height="250" fill="url(#${u('c')})"/>
+    <g fill="#5a1626" opacity=".55">${Array.from({ length: 48 }, (_, k) => `<circle cx="${(k % 8) * 52 + ((k >> 3) % 2) * 26 + 8}" cy="${(k >> 3) * 44 + 10}" r="7"/>`).join('')}</g>
+    ${encaje}${pliegues}${flores}
+    <path d="M${cx} ${cy} L${gx1.toFixed(1)} ${gy1.toFixed(1)}" stroke="#E2B74A" stroke-width="5" stroke-linecap="round"/><path d="M${cx} ${cy} L${gx2.toFixed(1)} ${gy2.toFixed(1)}" stroke="#E2B74A" stroke-width="5" stroke-linecap="round"/>
+    ${varillas}<circle cx="${cx}" cy="${cy}" r="10" fill="#E2B74A"/><circle cx="${cx}" cy="${cy}" r="4" fill="#7a5a14"/>
+    <path d="M${cx} ${cy + 10} q-6 14 -2 24 q4 -10 2 -24" fill="#E2B74A"/>
+    <g transform="translate(206 70)"><path d="M0 0 q-20 30 -6 60" stroke="#3F7A45" stroke-width="3" fill="none"/><path d="M-4 30 q-14 -4 -16 6 q10 2 16 -6z" fill="#3F7A45"/>
+      <g fill="#E0475F">${[0, 51, 102, 153, 204, 255, 306].map((g) => `<path d="M0 0 q-6 -16 0 -20 q6 4 0 20z" transform="rotate(${g})"/>`).join('')}</g>
+      <g fill="#B5223A">${[25, 77, 128, 180, 231, 282, 334].map((g) => `<path d="M0 0 q-4 -11 0 -13 q4 2 0 13z" transform="rotate(${g})"/>`).join('')}</g><circle r="4" fill="#8d1230"/></g>
+    ${veloRect(u)}`;
+});
+
+/* Santa Cruz: una calleja encalada, con balcón de hierro, macetas, buganvilla, farol y la puerta con azulejo */
+const santacruz = arte((u) => {
+  const C = CP;
+  return `${cielo(u)}${nube(296, 18, 36)}
+    <path d="M186 0 H238 L258 256 H186z" fill="${C.crema}"/><path d="M186 0 H198 L208 256 H186z" fill="${C.sombra}"/>
+    <path d="M400 0 H340 L322 256 H400z" fill="#F3E3C2"/>
+    <!-- al fondo del callejón, otra casa encalada con su puerta y su ventana -->
+    <rect x="250" y="96" width="78" height="58" fill="#F3E3C2"/><rect x="248" y="92" width="82" height="5" fill="${C.ama}"/>
+    <path d="M280 154 v-24 a9 9 0 0 1 18 0 v24z" fill="${C.mor}"/><rect x="258" y="108" width="12" height="16" fill="${C.mor}"/><rect x="308" y="108" width="12" height="16" fill="${C.mor}"/>
+    ${maceta(264, 108, '#E85A9A')}${maceta(314, 108)}
+    <path d="M258 256 L272 154 H306 L322 256z" fill="#D9C39A"/><g stroke="#B79A6A" stroke-width="1" opacity=".7">${[170, 190, 212, 236].map((y) => `<path d="M${272 - (y - 154) * 0.13} ${y} H${306 + (y - 154) * 0.16}"/>`).join('')}</g>
+    <path d="M356 256 v-70 a20 20 0 0 1 40 0 v70z" fill="${C.mor}"/><path d="M356 256 v-70 a20 20 0 0 1 40 0 v70z" fill="none" stroke="${C.ama}" stroke-width="3"/>
+    <g>${Array.from({ length: 4 }, (_, k) => `<rect x="${362 + (k % 2) * 14}" y="${150 + (k >> 1) * 14}" width="13" height="13" fill="${k % 3 ? C.azul : C.celeste}"/><circle cx="${368.5 + (k % 2) * 14}" cy="${156.5 + (k >> 1) * 14}" r="3" fill="${C.ama}"/>`).join('')}</g>
+    <rect x="350" y="58" width="40" height="58" fill="${C.mor}"/><rect x="344" y="114" width="52" height="5" fill="${C.ama}"/>${reja(346, 94, 48, 20)}${maceta(356, 92)}${maceta(372, 92, '#E85A9A')}${maceta(388, 92)}
+    <rect x="200" y="70" width="26" height="40" fill="${C.mor}"/>${reja(198, 90, 30, 18)}${maceta(212, 88, '#E85A9A')}
+    <g fill="#B23A8F">${[[328, 24, 14], [342, 40, 11], [318, 44, 9], [354, 22, 10], [336, 10, 9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><g fill="#D65DB1">${[[332, 30, 5], [346, 18, 4], [322, 38, 4], [352, 34, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
+    <path d="M236 132 h16" stroke="${C.mor}" stroke-width="2"/>${farola(246, 150, 0)}
+    ${veloCartel(u)}`;
+});
+
+/* Autobús: un autobús rojo con sus ventanas y su rótulo pasando por delante de la ciudad (la Giralda al fondo) */
+const autobus = arte((u) => {
+  const C = CP;
+  const ventana = (x, w) => `<rect x="${x}" y="152" width="${w}" height="30" rx="3" fill="#2a3a52"/><path d="M${x + 3} 155 l${w * 0.5} 0 l-${w * 0.35} 24 h-${w * 0.15}z" fill="#fff" opacity=".12"/>`;
+  return `${cielo(u)}${nube(220, 30, 48)}${nube(330, 18, 40)}
+    <g fill="${C.mor}" opacity=".5"><rect x="300" y="60" width="18" height="110"/><rect x="303" y="40" width="12" height="20"/><path d="M305 40 q4 -10 8 0z"/><rect x="180" y="110" width="40" height="60"/><rect x="226" y="96" width="30" height="74"/><rect x="262" y="120" width="34" height="50"/><rect x="324" y="104" width="38" height="66"/><rect x="366" y="118" width="40" height="52"/></g>
+    ${palmeraC(214, 172, 66, 1.1)}${palmeraC(388, 170, 58, 1)}
+    <rect x="160" y="196" width="250" height="60" fill="#3a3f52"/><rect x="160" y="196" width="250" height="6" fill="#C9C2B0"/><g fill="${C.ama}">${[176, 226, 276, 326, 376].map((x) => `<rect x="${x}" y="232" width="26" height="4" rx="2"/>`).join('')}</g>
+    <g transform="translate(-6 0)">
+      <rect x="186" y="138" width="214" height="66" rx="12" fill="${C.rojo}"/><rect x="186" y="138" width="214" height="10" rx="5" fill="#E8494E"/>
+      <rect x="186" y="186" width="214" height="6" fill="#A8121E"/>
+      ${[200, 236, 272, 308].map((x) => ventana(x, 30)).join('')}
+      <rect x="346" y="150" width="24" height="46" rx="3" fill="#2a3a52"/><path d="M358 150 v46" stroke="#556" stroke-width="1.5"/>
+      <rect x="374" y="150" width="22" height="32" rx="4" fill="#2a3a52"/><path d="M378 153 l10 0 l-6 26 h-4z" fill="#fff" opacity=".14"/>
+      <rect x="374" y="141" width="22" height="8" rx="2" fill="#141820"/><text x="385" y="147.5" font-size="6" font-weight="700" fill="#F2B21B" text-anchor="middle" font-family="sans-serif">27</text>
+      <rect x="200" y="141" width="60" height="7" rx="2" fill="#141820"/><text x="230" y="147" font-size="5.5" font-weight="700" fill="#F2B21B" text-anchor="middle" font-family="sans-serif">SEVILLA</text>
+      <rect x="392" y="186" width="8" height="5" rx="2" fill="${C.ama}"/>
+      <g fill="#2a3a52" opacity=".6">${[212, 248, 284, 320].map((x) => `<circle cx="${x}" cy="164" r="4"/><rect x="${x - 5}" y="168" width="10" height="10" rx="4"/>`).join('')}</g>
+      ${[222, 358].map((x) => `<circle cx="${x}" cy="204" r="15" fill="#161922"/><circle cx="${x}" cy="204" r="7" fill="#A9AFBF"/><circle cx="${x}" cy="204" r="2.5" fill="#161922"/>`).join('')}
+    </g>
+    <rect x="168" y="150" width="3" height="52" fill="${C.mor}"/><rect x="160" y="140" width="20" height="14" rx="3" fill="${C.ama}"/><path d="M165 147 h10" stroke="${C.mor}" stroke-width="2"/>
+    ${veloCartel(u)}`;
+});
 
 const DISENOS = {};
 const def = (k, nombre, fondo, fn, claro = false) => { DISENOS[k] = { nombre, fondo, claro, get svg() { return fn(); } }; };
@@ -421,11 +508,11 @@ def('setas', 'Las Setas', '#F4EFE4', setas, true);
 def('feriacaseta', 'Caseta de Feria', '#14603a', feriacaseta);
 def('semanasantapalio', 'Paso de palio', '#35114f', semanasantapalio);
 def('semanasantanazarenos', 'Nazarenos', '#1a0828', semanasantanazarenos);
-def('naranjos', 'Naranjos', '#3b5588', naranjos);
-def('alcazar', 'Arcos del Alcázar', '#1f3f7a', alcazar);
+def('naranjos', 'Naranjos', '#5A8DB5', naranjos);
+def('alcazar', 'Arcos del Alcázar', '#5A8DB5', alcazar);
 def('abanico', 'Abanico', '#2b1118', abanico);
-def('santacruz', 'Santa Cruz', '#f4ead8', santacruz, true);
-def('autobus', 'Autobús', '#3b5588', autobus);
+def('santacruz', 'Santa Cruz', '#5A8DB5', santacruz);
+def('autobus', 'Autobús', '#5A8DB5', autobus);
 // «Farolillos» ya no está: las tarjetas que lo llevaban pasan a la Caseta de Feria (lo más parecido)
 const DISENOS_VIEJOS = { feriaportada: 'feriacaseta' };
 
