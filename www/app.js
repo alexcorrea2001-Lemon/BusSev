@@ -86,6 +86,7 @@ const TEMATICAS = {
   semanasanta: { nombre: 'Semana Santa', bus: 'semanasanta', light: ['#5b2a86', '#efe6f7', '#ffffff'], dark: ['#c39be8', '#2a1a3d', '#140a20'] },
   feria:       { nombre: 'Feria de Abril', bus: 'feria', light: ['#0f8a3c', '#dff3e6', '#ffffff'], dark: ['#3ccf76', '#12301e', '#04140a'] },
   halloween:   { nombre: 'Halloween', bus: 'halloween', light: ['#e86a00', '#fdebd9', '#ffffff'], dark: ['#ff8a1f', '#3a220d', '#1a0d00'] },
+  expo:        { nombre: 'Expo 92', bus: 'Expo', light: ['#0d6fc0', '#e0effa', '#ffffff'], dark: ['#5cb4f0', '#10283c', '#06131e'] },
 };
 /* Domingo de Resurrección (algoritmo de Meeus/Jones/Butcher) */
 function pascua(y) {
@@ -652,6 +653,8 @@ const FIESTA = {
   semanasanta: { cosas: ['escudo1', 'escudo2', 'escudo3', 'escudo4', 'escudo5'], img: 'escudos', modo: 'caer', giro: 20, saludo: '✝️ Semana Santa en Sevilla', sub: 'Muchas líneas cambian de recorrido: mira los avisos de TUSSAM.' },
   feria: { cosas: ['💃', 'abanico', 'sombrero', '💃', 'castanuelas', 'farolillo'], modo: 'mecer', giro: 30, saludo: '💃 ¡Feliz Feria de Abril!', sub: 'Las lanzaderas al Real salen en los avisos de TUSSAM.' },
   halloween: { cosas: ['murcielago', 'calabaza', 'fantasma', 'murcielago', 'arana', 'calabaza'], modo: 'volar', giro: 20, saludo: '🎃 ¡Feliz Halloween!', sub: 'Cuidado con los murciélagos de la parada…' },
+  // Expo 92: los dibujos son del usuario (carpeta /img/expo); no lleva vehículos de fiesta, siempre su autobús
+  expo: { cosas: ['Expo1', 'Expo2', 'Expo3', 'Expo4', 'Expo5', 'Expo6'], img: 'expo', modo: 'caer', giro: 25, saludo: '🌐 Sevilla, Expo 92', sub: 'Vuelve el aire de la Cartuja. La C2 de Cercanías te deja allí.' },
 };
 /* Días especiales de Navidad. «cruza»: un dibujo grande que cruza la pantalla de vez en cuando (el trineo de
    Papá Noel, los camellos de los Reyes); «fuegos»: fuegos artificiales que estallan aquí y allá. */
@@ -3562,11 +3565,11 @@ views.ajustes = (el, cat) => {
         ${sw('tematicaAuto', settings.tematicaAuto, 'Temáticas en fechas festivas', `Cambia sola en Navidad, Semana Santa, Feria y Halloween, con sorpresas el día de Navidad, Nochevieja, Año Nuevo y Reyes. Ahora: <b>${esc(TEMATICAS[tem].nombre)}</b>.`)}
         <div class="tem-grid">${Object.entries(TEMATICAS).map(([k, t]) => `<button type="button" class="tem${tem === k ? ' on' : ''}" data-tem="${k}" aria-pressed="${!settings.tematicaAuto && settings.tematica === k}">
           <span class="tem-prev" data-t="${k}"><img src="/img/buses/${t.bus}.webp" alt="" loading="lazy"></span><b>${esc(t.nombre)}</b>
-          <small>${k === 'normal' ? 'Resto del año' : prox(k)}</small></button>`).join('')}</div>
+          <small>${k === 'normal' ? 'Resto del año' : F[k] ? prox(k) : 'Cuando tú quieras'}</small></button>`).join('')}</div>
         <p>Toca una para ponerla a mano (se queda hasta que vuelvas a activar el cambio automático). Las fechas de la Feria se calculan a partir de la Semana Santa; si un año no coinciden, ponla a mano.</p>
         <div class="dia-prueba"><b>Ver los días especiales de Navidad</b><small>Solo para ver cómo quedan: vuelve a lo de siempre al cerrar la app.</small>
           <div class="chips">${[['papanoel', '🎅 Navidad'], ['nochevieja', '🍇 Nochevieja'], ['anonuevo', '🎆 Año Nuevo'], ['reyes', '👑 Reyes']].map(([k, t]) => `<button type="button" class="chip${pruebaDia === k ? ' on' : ''}" data-dia="${k}" aria-pressed="${pruebaDia === k}">${t}</button>`).join('')}${pruebaDia ? '<button type="button" class="chip" data-dia="">Quitar</button>' : ''}</div></div>
-        ${sw('vehiculosFiesta', settings.vehiculosFiesta, 'Vehículos de fiesta en el mapa', `Cambia los autobuses del mapa según la temática: pasos en Semana Santa, coches de caballos en la Feria, coches de miedo en Halloween, carrozas en Navidad y, el resto del año, el «Butano», el autobús naranja de TUSSAM de toda la vida. Cada autobús lleva uno al azar.${VEHICULOS_FIESTA[tem] ? ` Ahora: <b>${esc(VEHICULOS_FIESTA[tem].nombre)}</b>.` : ''}`)}</div>
+        ${sw('vehiculosFiesta', settings.vehiculosFiesta, 'Vehículos de fiesta en el mapa', `Cambia los autobuses del mapa según la temática: pasos en Semana Santa, coches de caballos en la Feria, coches de miedo en Halloween, carrozas en Navidad y, el resto del año, el «Butano», el autobús naranja de TUSSAM de toda la vida. Cada autobús lleva uno al azar. Con la Expo 92 sale siempre su autobús.${VEHICULOS_FIESTA[tem] ? ` Ahora: <b>${esc(VEHICULOS_FIESTA[tem].nombre)}</b>.` : ''}`)}</div>
       <div class="set-group"><h3>Color de la app</h3>
         <div class="swatches">${Object.entries(PALETTES).sort(([a], [b]) => (b === 'movil') - (a === 'movil')).map(([k, p]) => `<button class="swatch${p.movil ? ' swatch-movil' : ''}" type="button" data-color="${k}" aria-pressed="${settings.color === k}" aria-label="${p.label}" style="background:${p[resolvedTheme][0]};color:${p[resolvedTheme][2]}">${settings.color === k ? ICON.check : ''}</button>`).join('')}</div>
         ${PALETTES.movil ? '<p>El primero (📱) es <b>«Como mi móvil»</b>: el color sale de tu fondo de pantalla y cambia si lo cambias.</p>' : ''}

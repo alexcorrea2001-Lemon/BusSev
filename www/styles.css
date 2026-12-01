@@ -1909,3 +1909,20 @@ a.t-acc { text-decoration: none; }
 .fav-av-anillo small { font: 700 9px/1 var(--font-body); color: var(--muted); letter-spacing: .02em; }
 .fav-av-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .fav-av-x svg { width: 16px; height: 16px; }
+
+/* ================= v1.4 Temática Expo 92 ================= */
+.tem-prev[data-t="expo"] { background: linear-gradient(180deg, #0f8ee0, #5cbcf0); box-shadow: inset 0 -3px 0 #e9a3a0; }
+:root[data-tematica="expo"] .topbar { background-color: #0f8ee0; background-image: linear-gradient(180deg, #0b7fd0, #3aa9ea); color: #fff; box-shadow: none; border-bottom: 0; }
+/* La esfera, entre el nombre y los botones de arriba; detrás de ellos, sin tapar nada */
+:root[data-tematica="expo"] .topbar::before { content: ""; position: absolute; z-index: 0; pointer-events: none;
+  top: calc(env(safe-area-inset-top, 0px) + 1px); right: calc(var(--gutter-r) + 96px); width: 66px; height: 46px;
+  background: url("img/expo-esfera.svg") center bottom / contain no-repeat; }
+:root[data-tematica="expo"] .topbar-row { position: relative; z-index: 1; }
+/* Con letra grande el nombre ocupa más: la esfera se quita para que no choque */
+:root.a-letra[data-tematica="expo"] .topbar::before { display: none; }
+/* Abajo, el suelo rosa con los estanques azules de la Cartuja */
+:root[data-tematica="expo"] .topbar::after { height: 9px; bottom: -8px;
+  background: repeating-linear-gradient(90deg, transparent 0 16px, #2f8fdc 16px 58px, transparent 58px 74px) 0 2px / 100% 5px no-repeat, #e9a3a0; }
+:root[data-tematica="expo"] main { background: radial-gradient(circle at 85% 0%, rgb(15 142 224 / .18), transparent 45%), radial-gradient(circle at 10% 100%, rgb(233 163 160 / .22), transparent 45%); }
+:root[data-tematica="expo"] .saludo-fiesta { background: linear-gradient(120deg, #0b6fc0, #2a9be6 60%, #e98f8a); }
+:root[data-tematica="expo"] .saludo-fiesta b, :root[data-tematica="expo"] .saludo-fiesta span { text-shadow: 0 1px 2px rgb(0 0 0 / .3); }
