@@ -386,40 +386,60 @@ const farola = (x, y, h) => `<g fill="${CP.mor}"><rect x="${x - 1.4}" y="${y - h
 /* Naranjos: una calle encalada con sus rejas y balcones, una farola y tres naranjos cargados delante */
 const naranjos = arte((u) => {
   const C = CP;
-  return `${cielo(u)}${nube(240, 34, 52)}${nube(340, 22, 40)}${nube(300, 70, 30)}
-    <rect x="200" y="96" width="92" height="160" fill="${C.crema}"/><rect x="200" y="96" width="8" height="160" fill="${C.sombra}"/><rect x="198" y="92" width="96" height="6" fill="${C.ama}"/>
-    <rect x="292" y="72" width="112" height="184" fill="#F3E3C2"/><rect x="292" y="72" width="8" height="184" fill="${C.sombra}"/><rect x="290" y="68" width="116" height="6" fill="${C.rojo}"/>
-    ${ventanaC(218, 112, 18, 34, C.mor, '#25142f')}${reja(215, 128, 24, 20)}${ventanaC(258, 112, 18, 34, C.mor, '#25142f')}${reja(255, 128, 24, 20)}
-    <rect x="312" y="96" width="34" height="44" fill="${C.mor}"/><rect x="306" y="138" width="46" height="4" fill="${C.ama}"/>${reja(308, 122, 42, 16)}${maceta(318, 120)}${maceta(338, 120, '#E85A9A')}
-    <rect x="362" y="96" width="30" height="44" fill="${C.mor}"/><rect x="358" y="138" width="38" height="4" fill="${C.ama}"/>${reja(360, 122, 34, 16)}${maceta(377, 120)}
-    <path d="M330 256 v-54 a16 16 0 0 1 32 0 v54z" fill="${C.mor}"/><path d="M330 256 v-54 a16 16 0 0 1 32 0 v54z" fill="none" stroke="${C.ama}" stroke-width="2.5"/>
-    <rect x="180" y="226" width="230" height="30" fill="#E2C48A"/><rect x="180" y="226" width="230" height="3" fill="${C.sombra}"/>
-    ${farola(300, 226, 60)}
-    <rect x="243" y="196" width="5" height="34" fill="${C.mor}"/><rect x="368" y="200" width="5" height="30" fill="${C.mor}"/>
-    ${naranjo(246, 186, 26, 8)}${naranjo(372, 190, 23, 7)}${naranjo(206, 214, 16, 4)}
+  // naranjo «de calle»: copa redonda en dos tonos de verde, naranjas y alcorque
+  const arbol = (x, y, r) => {
+    let o = `<rect x="${x - 3}" y="${y}" width="6" height="${r * 1.25}" rx="2" fill="#5b3a22"/><path d="M${x} ${y + r * 0.5} l-${r * 0.35} -${r * 0.35} M${x} ${y + r * 0.4} l${r * 0.3} -${r * 0.4}" stroke="#5b3a22" stroke-width="3" stroke-linecap="round"/>`;
+    o += `<g fill="#2f6b3c">${[[0, 0, 1], [-0.62, 0.18, 0.72], [0.62, 0.15, 0.74], [-0.3, -0.5, 0.7], [0.35, -0.48, 0.72]].map(([dx, dy, k]) => `<circle cx="${x + dx * r}" cy="${y - r * 0.55 + dy * r}" r="${r * k}"/>`).join('')}</g>`;
+    o += `<g fill="#3f8a4c">${[[-0.25, -0.2, 0.62], [0.32, -0.25, 0.55], [-0.5, 0.15, 0.45]].map(([dx, dy, k]) => `<circle cx="${x + dx * r}" cy="${y - r * 0.55 + dy * r}" r="${r * k}"/>`).join('')}</g>`;
+    for (let i = 0; i < 9; i++) { const a = i * 2.39, d = r * (0.25 + (i % 3) * 0.28); const cx = x + Math.cos(a) * d, cy = y - r * 0.55 + Math.sin(a) * d * 0.8;
+      o += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.11).toFixed(1)}" fill="#F39A1E"/><circle cx="${(cx - r * 0.03).toFixed(1)}" cy="${(cy - r * 0.04).toFixed(1)}" r="${(r * 0.04).toFixed(1)}" fill="#FFD27A"/>`; }
+    o += `<g fill="#fff">${[[-0.45, -0.7], [0.5, -0.3], [-0.1, 0.1]].map(([dx, dy]) => `<circle cx="${x + dx * r}" cy="${y - r * 0.55 + dy * r}" r="1.6"/>`).join('')}</g>`;
+    return o + `<rect x="${x - r * 0.5}" y="${y + r * 1.25 - 2}" width="${r}" height="4" rx="2" fill="#8a6a3a"/>`;
+  };
+  const persiana = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2f6b3c"/><g stroke="#24552f" stroke-width="1">${Array.from({ length: Math.floor(h / 4) }, (_, k) => `<path d="M${x} ${y + 3 + k * 4} h${w}"/>`).join('')}</g><rect x="${x - 2}" y="${y - 4}" width="${w + 4}" height="4" fill="${C.ama}"/>`;
+  return `${cielo(u)}${nube(250, 30, 50)}${nube(345, 18, 38)}
+    <!-- casa encalada con zócalo de albero, persianas verdes y balcón -->
+    <rect x="196" y="70" width="210" height="190" fill="${C.crema}"/><rect x="196" y="70" width="210" height="8" fill="${C.ama}"/><rect x="196" y="78" width="210" height="3" fill="${C.sombra}"/>
+    <rect x="196" y="206" width="210" height="44" fill="#E8B04A"/><rect x="196" y="204" width="210" height="3" fill="#C98B2A"/>
+    ${persiana(222, 96, 26, 36)}${persiana(352, 96, 26, 36)}
+    <rect x="282" y="92" width="40" height="46" fill="#2a1838"/>${persiana(285, 95, 34, 40)}<rect x="276" y="138" width="52" height="4" fill="${C.mor}"/>${reja(278, 120, 48, 18)}${maceta(288, 118)}${maceta(304, 118, '#E85A9A')}${maceta(318, 118)}
+    <path d="M286 206 v-38 a16 16 0 0 1 32 0 v38z" fill="#5b3a22"/><path d="M302 206 v-50" stroke="#3e2617" stroke-width="1.5"/><circle cx="296" cy="186" r="1.6" fill="${C.ama}"/><circle cx="308" cy="186" r="1.6" fill="${C.ama}"/>
+    <rect x="296" y="152" width="12" height="6" rx="1" fill="#2a1838"/><path d="M297 158 l5 6 l5 -6z" fill="${C.ama}" opacity=".9"/>
+    <!-- acera y alcorques con los naranjos delante -->
+    <rect x="170" y="234" width="240" height="20" fill="#d9c7a3"/><rect x="170" y="234" width="240" height="2" fill="#b9a47a"/>
+    ${arbol(232, 182, 34)}${arbol(370, 186, 30)}
+    <g fill="#F39A1E"><circle cx="250" cy="238" r="3"/><circle cx="384" cy="240" r="2.6"/></g>
     ${veloCartel(u)}`;
 });
 
 /* Arcos del Alcázar: el patio con sus arcos lobulados, la yesería, el zócalo de azulejos y la alberca */
 const alcazar = arte((u) => {
   const C = CP;
-  const arco = (x, w, y, h) => {   // arco lobulado mudéjar
-    const r = w / 2, l = r / 3;
-    return `<path d="M${x} ${y + h} V${y + r} q0 -${l} ${l} -${l} q0 -${l} ${l} -${l} q${l * 0.5} -${l * 0.9} ${r - 2 * l} -${l * 0.9} q${l} 0 ${r - 2 * l + l * 0.5} 0 q${l * 0.5} ${l * 0.9 - l * 0.9} ${r - 2 * l} ${l * 0.9} q${l} 0 ${l} ${l} q${l} 0 ${l} ${l} V${y + h}z" fill="#2a1838"/>`;
+  // Patio de las Doncellas: galería de arcos lobulados sobre columnas, yesería de sebka, zócalo de azulejo y la alberca
+  const arcoLob = (cx, top, w, base) => {
+    const r = w / 2, lob = 5, o = [];
+    o.push(`<rect x="${cx - r}" y="${top + r}" width="${w}" height="${base - top - r}"/>`);
+    for (let k = 0; k <= lob; k++) { const a = Math.PI * (1 + k / lob); o.push(`<circle cx="${(cx + Math.cos(a) * (r - 4)).toFixed(1)}" cy="${(top + r + Math.sin(a) * (r - 4)).toFixed(1)}" r="5.4"/>`); }
+    o.push(`<circle cx="${cx}" cy="${top + r}" r="${r - 4}"/>`);
+    return `<g fill="#2a1838">${o.join('')}</g>`;
   };
-  const rombos = (x, y, w, h) => { let o = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${C.celeste}"/>`; for (let k = 0; k < w; k += 10) o += `<path d="M${x + k} ${y + h / 2} l5 -${h / 2} l5 ${h / 2} l-5 ${h / 2}z" fill="${k % 20 ? C.azul : C.ama}"/>`; return o; };
-  return `${cielo(u)}${nube(250, 26, 46)}${nube(350, 40, 36)}
-    <rect x="180" y="58" width="230" height="142" fill="${C.crema}"/><rect x="180" y="58" width="230" height="10" fill="${C.ama}"/>
-    <g fill="${C.sombra}">${Array.from({ length: 22 }, (_, k) => `<path d="M${182 + k * 10.5} 70 l5 8 l5 -8z"/>`).join('')}</g>
-    ${[192, 262, 332].map((x) => `${arco(x, 58, 96, 104)}<path d="M${x - 2} 92 h62" stroke="${C.ama}" stroke-width="2"/>`).join('')}
-    ${[186, 252, 322, 392].map((x) => `<rect x="${x}" y="96" width="8" height="104" fill="${C.sombra}"/><rect x="${x - 2}" y="94" width="12" height="5" fill="${C.ama}"/>`).join('')}
-    ${[192, 262, 332].map((x) => `<g fill="none" stroke="${C.ama}" stroke-width="1" opacity=".55">${Array.from({ length: 5 }, (_, k) => `<path d="M${x + 6 + k * 11} 80 l5 6 l5 -6"/>`).join('')}</g>`).join('')}
-    ${rombos(180, 186, 230, 14)}
-    <rect x="180" y="200" width="230" height="56" fill="#E2C48A"/>
-    <rect x="200" y="212" width="200" height="30" rx="3" fill="${C.agua}"/><rect x="200" y="212" width="200" height="4" fill="${C.azul}"/>
-    <g fill="#2a1838" opacity=".35">${[221, 291, 361].map((x) => `<path d="M${x - 22} 216 h44 v8 q-22 10 -44 0z"/>`).join('')}</g>
-    <g stroke="#fff" stroke-opacity=".45" stroke-width="1.2">${[[220, 228, 22], [300, 234, 30], [350, 226, 18]].map(([x, y, w]) => `<path d="M${x} ${y} h${w}"/>`).join('')}</g>
-    ${naranjo(196, 210, 18, 5)}${palmeraC(392, 214, 70, 1.2)}
+  const sebka = (x, y, w, h) => { let o = ''; for (let k = 0; k < w; k += 12) o += `<path d="M${x + k} ${y + h} L${x + k + 6} ${y} L${x + k + 12} ${y + h}"/>`; return `<g fill="none" stroke="${C.ama}" stroke-width="1.2" opacity=".75">${o}</g>`; };
+  const azul = (x, y, w, h) => { let o = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#F3E6C8"/>`; for (let k = 0; k < w; k += 12) o += `<rect x="${x + k + 1}" y="${y + 1}" width="10" height="${h - 2}" fill="${(k / 12) % 2 ? C.azul : '#3E8A5A'}"/><path d="M${x + k + 6} ${y + 2} l4 ${(h - 4) / 2} l-4 ${(h - 4) / 2} l-4 ${-(h - 4) / 2}z" fill="${C.ama}"/>`; return o; };
+  const cols = [200, 252, 304, 356, 408];
+  return `${cielo(u)}${nube(260, 24, 44)}${nube(352, 36, 34)}
+    <rect x="180" y="40" width="230" height="168" fill="${C.crema}"/><rect x="180" y="40" width="230" height="6" fill="${C.ama}"/>
+    <rect x="180" y="52" width="230" height="40" fill="#EFE0C0"/>${sebka(184, 56, 226, 32)}
+    <rect x="180" y="92" width="230" height="4" fill="${C.ama}"/>
+    ${[226, 278, 330, 382].map((cx) => arcoLob(cx, 104, 42, 196)).join('')}
+    ${[226, 278, 330, 382].map((cx) => `<path d="M${cx - 21} 125 a21 21 0 0 1 42 0" fill="none" stroke="${C.ama}" stroke-width="1.6" opacity=".8"/>`).join('')}
+    ${cols.map((x) => `<rect x="${x - 3}" y="104" width="6" height="92" fill="#F8F2E4"/><rect x="${x - 5}" y="100" width="10" height="5" rx="1" fill="${C.ama}"/><rect x="${x - 5}" y="194" width="10" height="4" fill="${C.sombra}"/>`).join('')}
+    ${azul(180, 196, 230, 12)}
+    <!-- el patio: suelo de mármol, la alberca larga y los naranjos a los lados -->
+    <rect x="170" y="208" width="240" height="50" fill="#E9DDC4"/>
+    <path d="M232 250 L262 212 H344 L374 250z" fill="${C.agua}"/><path d="M262 212 H344 L348 217 H258z" fill="${C.azul}"/>
+    <g fill="#2a1838" opacity=".28">${[278, 330].map((cx) => `<path d="M${cx - 14} 218 h28 v8 q-14 12 -28 0z"/>`).join('')}</g>
+    <g stroke="#fff" stroke-opacity=".5" stroke-width="1.3"><path d="M276 232 h26"/><path d="M314 240 h30"/></g>
+    ${naranjo(198, 222, 18, 5)}${naranjo(398, 222, 18, 5)}
     ${veloCartel(u)}`;
 });
 
@@ -456,20 +476,30 @@ const abanico = arte((u) => {
 /* Santa Cruz: una calleja encalada, con balcón de hierro, macetas, buganvilla, farol y la puerta con azulejo */
 const santacruz = arte((u) => {
   const C = CP;
-  return `${cielo(u)}${nube(296, 18, 36)}
-    <path d="M186 0 H238 L258 256 H186z" fill="${C.crema}"/><path d="M186 0 H198 L208 256 H186z" fill="${C.sombra}"/>
-    <path d="M400 0 H340 L322 256 H400z" fill="#F3E3C2"/>
-    <!-- al fondo del callejón, otra casa encalada con su puerta y su ventana -->
-    <rect x="250" y="96" width="78" height="58" fill="#F3E3C2"/><rect x="248" y="92" width="82" height="5" fill="${C.ama}"/>
-    <path d="M280 154 v-24 a9 9 0 0 1 18 0 v24z" fill="${C.mor}"/><rect x="258" y="108" width="12" height="16" fill="${C.mor}"/><rect x="308" y="108" width="12" height="16" fill="${C.mor}"/>
-    ${maceta(264, 108, '#E85A9A')}${maceta(314, 108)}
-    <path d="M258 256 L272 154 H306 L322 256z" fill="#D9C39A"/><g stroke="#B79A6A" stroke-width="1" opacity=".7">${[170, 190, 212, 236].map((y) => `<path d="M${272 - (y - 154) * 0.13} ${y} H${306 + (y - 154) * 0.16}"/>`).join('')}</g>
-    <path d="M356 256 v-70 a20 20 0 0 1 40 0 v70z" fill="${C.mor}"/><path d="M356 256 v-70 a20 20 0 0 1 40 0 v70z" fill="none" stroke="${C.ama}" stroke-width="3"/>
-    <g>${Array.from({ length: 4 }, (_, k) => `<rect x="${362 + (k % 2) * 14}" y="${150 + (k >> 1) * 14}" width="13" height="13" fill="${k % 3 ? C.azul : C.celeste}"/><circle cx="${368.5 + (k % 2) * 14}" cy="${156.5 + (k >> 1) * 14}" r="3" fill="${C.ama}"/>`).join('')}</g>
-    <rect x="350" y="58" width="40" height="58" fill="${C.mor}"/><rect x="344" y="114" width="52" height="5" fill="${C.ama}"/>${reja(346, 94, 48, 20)}${maceta(356, 92)}${maceta(372, 92, '#E85A9A')}${maceta(388, 92)}
-    <rect x="200" y="70" width="26" height="40" fill="${C.mor}"/>${reja(198, 90, 30, 18)}${maceta(212, 88, '#E85A9A')}
-    <g fill="#B23A8F">${[[328, 24, 14], [342, 40, 11], [318, 44, 9], [354, 22, 10], [336, 10, 9]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g><g fill="#D65DB1">${[[332, 30, 5], [346, 18, 4], [322, 38, 4], [352, 34, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
-    <path d="M236 132 h16" stroke="${C.mor}" stroke-width="2"/>${farola(246, 150, 0)}
+  // Una esquina del barrio de Santa Cruz, de frente: cal, albero en las esquinas, cancela, cierros, macetas,
+  // buganvilla, el farol de pared y el rótulo de azulejo de la calle
+  const cierro = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2a1838"/><rect x="${x - 4}" y="${y + h}" width="${w + 8}" height="4" fill="${C.mor}"/>
+    <g fill="none" stroke="${C.mor}" stroke-width="1.6"><rect x="${x - 3}" y="${y - 2}" width="${w + 6}" height="${h + 2}"/>${Array.from({ length: Math.floor(w / 6) }, (_, k) => `<path d="M${x + 3 + k * 6} ${y - 2} v${h + 2}"/>`).join('')}<path d="M${x - 3} ${y + h * 0.35} h${w + 6}"/></g>
+    <path d="M${x - 3} ${y - 2} q${(w + 6) / 2} -10 ${w + 6} 0" fill="none" stroke="${C.mor}" stroke-width="1.6"/>`;
+  return `${cielo(u)}${nube(250, 28, 46)}
+    <rect x="200" y="58" width="210" height="200" fill="#FBF6EA"/>
+    <rect x="200" y="58" width="12" height="200" fill="#E8B04A"/><rect x="200" y="58" width="210" height="10" fill="#E8B04A"/><rect x="200" y="68" width="210" height="3" fill="${C.sombra}"/>
+    <rect x="200" y="226" width="210" height="32" fill="#E8B04A"/>
+    ${cierro(232, 96, 34, 44)}${maceta(240, 92)}${maceta(258, 92, '#E85A9A')}
+    ${cierro(344, 96, 34, 44)}${maceta(352, 92, '#E85A9A')}${maceta(370, 92)}
+    <!-- cancela de hierro con el patio al fondo -->
+    <path d="M282 226 v-62 a22 22 0 0 1 44 0 v62z" fill="#cfe7d0"/><circle cx="304" cy="196" r="9" fill="#3f8a4c"/><rect x="301" y="200" width="6" height="18" fill="#C4673A"/>
+    <path d="M282 226 v-62 a22 22 0 0 1 44 0 v62" fill="none" stroke="${C.mor}" stroke-width="2.6"/>
+    <g stroke="${C.mor}" stroke-width="1.5">${[290, 297, 304, 311, 318].map((x) => `<path d="M${x} 226 V${x === 304 ? 142 : 150}"/>`).join('')}<path d="M282 184 h44M282 206 h44"/></g>
+    <path d="M286 170 q18 -18 36 0" fill="none" stroke="${C.mor}" stroke-width="1.5"/>
+    <!-- farol de pared y rótulo de azulejo -->
+    <path d="M340 160 h12 v-4" stroke="${C.mor}" stroke-width="2" fill="none"/>${farola(352, 186, 0)}
+    <rect x="232" y="160" width="36" height="22" rx="2" fill="#F3E6C8" stroke="${C.azul}" stroke-width="2"/><text x="250" y="169.5" font-size="6" fill="${C.azul}" text-anchor="middle" font-family="serif" font-weight="700">CALLE</text><text x="250" y="178" font-size="7" fill="${C.azul}" text-anchor="middle" font-family="serif" font-weight="700">DEL AGUA</text>
+    <!-- buganvilla que cae del tejado -->
+    <path d="M396 58 q-6 40 -16 70" stroke="#5b3a22" stroke-width="2" fill="none"/>
+    <g fill="#B23A8F">${[[402, 62, 12], [388, 72, 10], [396, 88, 9], [384, 98, 8], [390, 114, 7], [380, 122, 6], [410, 80, 8]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
+    <g fill="#D65DB1">${[[398, 66, 5], [386, 78, 4], [394, 94, 4], [386, 108, 3.5], [406, 76, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>
+    <rect x="170" y="250" width="240" height="6" fill="#b9a47a"/>
     ${veloCartel(u)}`;
 });
 

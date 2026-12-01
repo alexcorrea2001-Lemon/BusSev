@@ -3332,7 +3332,7 @@ views.parada = (el, codigo) => {
     const sel = new Set(lineasParada.get(codigo).map((n) => lineaFor(n)?.numero || String(n)));
     const et = etiquetaLinea;
     // Tocar una línea = ver solo esa en los tiempos. Para ver su recorrido, los números de abajo.
-    const chips = todas.length > 1 ? `<div class="lf-chips"><button type="button" class="chip" data-lf="" aria-pressed="${!sel.size}">Todas</button>${todas.map((n) => {
+    const chips = todas.length > 1 ? `<div class="lf-chips${sel.size ? ' con-sel' : ''}"><button type="button" class="chip" data-lf="" aria-pressed="${!sel.size}">Todas</button>${todas.map((n) => {
       const c = safeColor(lineaFor(n)?.color, '#555555');
       return `<button type="button" class="chip lchip" data-lf="${esc(n)}" aria-pressed="${sel.has(n)}" style="--lc:${c};--lt:${textOn(c)}"><i></i>${esc(et(n))}</button>`;
     }).join('')}</div>` : '';
@@ -3341,7 +3341,7 @@ views.parada = (el, codigo) => {
     if (rec) {
       // El «·» va pegado a la primera línea (si no, al partir la fila se queda solo)
       const bs = todas.map((n) => badge(et(n), lineaFor(n)?.color, { sm: true, href: `#linea-${encodeURIComponent(n)}` }));
-      setHTML(rec, bs.join(''));
+      setHTML(rec, '');   // las líneas ya están en el filtro de la tarjeta: arriba no se repiten
     }
     if (!chips) { box.hidden = true; return; }
     setHTML(box, chips);
