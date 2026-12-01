@@ -1915,13 +1915,14 @@ a.t-acc { text-decoration: none; }
 :root[data-tematica="expo"] .topbar { background: linear-gradient(180deg, #0a4f8f, #1272c4); color: #fff; box-shadow: inset 0 -3px 0 #e9a3a0; border-bottom: 0; }
 /* La esfera, pequeña y centrada en la fila de arriba, entre el nombre y los botones; detrás de ellos */
 :root[data-tematica="expo"] .topbar::before { content: ""; position: absolute; z-index: 0; pointer-events: none;
-  top: calc(env(safe-area-inset-top, 0px) + 6px); right: calc(var(--gutter-r) + 100px); width: 46px; height: 40px;
-  background: url("img/expo-esfera.svg") center / contain no-repeat; opacity: .95; }
+  top: calc(env(safe-area-inset-top, 0px) + 0px); right: calc(var(--gutter-r) + 100px); width: clamp(88px, 27vw, 108px); height: 54px;
+  background: url("img/expo-cielo.svg") right bottom / contain no-repeat; }
 :root[data-tematica="expo"] .topbar-row { position: relative; z-index: 1; }
 /* Con letra grande el nombre ocupa más: la esfera se quita para que no choque */
 :root.a-letra[data-tematica="expo"] .topbar::before { display: none; }
-/* Sin guirnalda: solo la raya rosa del suelo de la Cartuja */
-:root[data-tematica="expo"] .topbar::after { content: none; }
+/* Guirnalda de banderines de colores con esferas pequeñas, que se mece como la de la Feria */
+:root[data-tematica="expo"] .topbar::after { height: 34px; bottom: -33px; background: url("img/expo-guirnalda.svg") 0 0 / 126px 34px repeat-x;
+  animation: mecer 3s ease-in-out infinite alternate; transform-origin: top; }
 :root[data-tematica="expo"] .search { background: rgb(255 255 255 / .96); color: #10294a; }
 :root[data-theme="dark"][data-tematica="expo"] .search { background: rgb(4 22 40 / .55); color: #fff; }
 /* Fondo: un azul muy suave arriba, sin manchas de otros colores */
