@@ -44,13 +44,16 @@ assert.equal(ev('ritmoReposo(30000)'), 45000);
 ev(`settings.ahorroDatos = 'nunca'`); assert.equal(ev('energia.datos()'), false); ev(`settings.ahorroDatos = 'auto'`);
 
 // Datos del mes: primera lectura 0, luego lo que sube; reinicio del móvil; cambio de mes
+// (fechas relativas a hoy: con fechas fijas la prueba fallaba al cambiar de mes)
+const hoyP = new Date(), claveMes = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const mesAnt = claveMes(new Date(hoyP.getFullYear(), hoyP.getMonth() - 1, 15)), mesAct = claveMes(hoyP);
 const d = JSON.parse(ev(`localStorage.getItem('bussev.datosMes')`));
 assert.equal(d.bytes, 2_500_000, 'suma lo de entre lecturas');
-ev(`localStorage.setItem('bussev.datosMes', JSON.stringify({ mes: '2026-10', bytes: 40_000_000, previos: {}, ult: { arranque: 1_000_000, bytes: 9_000_000 } }))`);
-const r = JSON.parse(ev(`JSON.stringify(energia.contar(1_200_000, 99_000_000, new Date(2026, 10, 2)))`));
-assert.equal(r.mes, '2026-11'); assert.equal(r.previos['2026-10'], 40_000_000);
+ev(`localStorage.setItem('bussev.datosMes', JSON.stringify({ mes: '${mesAnt}', bytes: 40_000_000, previos: {}, ult: { arranque: 1_000_000, bytes: 9_000_000 } }))`);
+const r = JSON.parse(ev(`JSON.stringify(energia.contar(1_200_000, 99_000_000, new Date(${hoyP.getFullYear()}, ${hoyP.getMonth()}, 2)))`));
+assert.equal(r.mes, mesAct); assert.equal(r.previos[mesAnt], 40_000_000);
 assert.equal(r.bytes, 1_200_000, 'tras reiniciar cuenta todo lo nuevo');
-const r2 = JSON.parse(ev(`JSON.stringify(energia.contar(1_700_000, 99_030_000, new Date(2026, 10, 3)))`));
+const r2 = JSON.parse(ev(`JSON.stringify(energia.contar(1_700_000, 99_030_000, new Date(${hoyP.getFullYear()}, ${hoyP.getMonth()}, 3)))`));
 assert.equal(r2.bytes, 1_700_000);
 assert.equal(ev('energia.mb(1_700_000)'), '1,7 MB');
 assert.equal(ev('energia.mb(42_000_000)'), '42 MB');
