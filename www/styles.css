@@ -1918,7 +1918,8 @@ a.t-acc { text-decoration: none; }
 :root[data-tematica="expo"] .topbar { background: linear-gradient(180deg, #0a4f8f, #1272c4); color: #fff; box-shadow: inset 0 -3px 0 #e9a3a0; border-bottom: 0; }
 /* De fondo, muy transparentes, los conos y la esfera de la Cartuja en la esquina derecha (detrás de todo) */
 :root[data-tematica="expo"] .topbar::before { content: ""; position: absolute; z-index: 0; pointer-events: none;
-  top: -4px; right: -46px; width: 250px; height: 125px; background: url("img/expo-marca.svg") right top / contain no-repeat; opacity: .22; }
+  top: -4px; bottom: 0; right: -46px; width: 250px; background: url("img/expo-marca.svg") right bottom / contain no-repeat; opacity: .22; }
+/* (se ajusta al alto de la barra: en Ajustes, sin buscador, sale más pequeño en vez de salirse por debajo) */
 :root[data-tematica="expo"] .topbar-row, :root[data-tematica="expo"] .topbar .search { position: relative; z-index: 1; }
 :root[data-tematica="expo"] .topbar::after { content: none; }
 :root[data-tematica="expo"] .search { background: rgb(255 255 255 / .96); color: #10294a; }
@@ -1927,8 +1928,8 @@ a.t-acc { text-decoration: none; }
    quieto y solo se ve alrededor del tren: aparece por delante y se borra por detrás (la máscara se mueve con el tren). */
 #fiesta-cielo .mono-via { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 33px); height: 12px;
   background: url("img/expo-carril.svg") 0 0 / 60px 12px repeat-x;
-  -webkit-mask: linear-gradient(90deg, transparent 0, #000 40px, #000 190px, transparent 290px) -320px 0 / 290px 100% no-repeat;
-          mask: linear-gradient(90deg, transparent 0, #000 40px, #000 190px, transparent 290px) -320px 0 / 290px 100% no-repeat;
+  -webkit-mask: linear-gradient(90deg, transparent 0, #000 40px, #000 168px, transparent 222px) -320px 0 / 222px 100% no-repeat;
+          mask: linear-gradient(90deg, transparent 0, #000 40px, #000 168px, transparent 222px) -320px 0 / 222px 100% no-repeat;
   animation: mono-via 18s linear 1s infinite; }
 #fiesta-cielo .mono-tren { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 14px); height: 19px; width: auto;
   transform: translate3d(-260px, 0, 0); will-change: transform; animation: mono-tren 18s linear 1s infinite; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .45)); }
