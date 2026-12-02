@@ -424,10 +424,12 @@ views.tuano = (el) => {
 };
 
 /* ---------- Dónde se anuncia ---------- */
-anio.bannerHTML = function bannerHTML() {
+anio.bannerHTML = function bannerHTML({ mini = false } = {}) {
   if (!this.temporada()) return '';
   const y = this.anioResumen();
   const visto = store.get('anioVisto', null) === y;
+  // En Favoritas va en una fila baja, junto al botón de avisos
+  if (mini) return `<a class="wr-banner mini${visto ? ' visto' : ''}" href="#tuano"><span class="wr-banner-n">${y}</span><span class="wr-banner-tx"><b>${visto ? 'Tu año' : '✨ Tu año'}</b></span>${ICON.chev}</a>`;
   return `<a class="wr-banner${visto ? ' visto' : ''}" href="#tuano">
     <span class="wr-banner-n">${y}</span>
     <span class="wr-banner-tx"><b>${visto ? 'Vuelve a ver tu año' : '✨ Ya está aquí tu año'}</b><small>${visto ? 'Y compártelo cuando quieras' : 'Tus paradas, tus líneas y qué viajero eres'}</small></span>${ICON.chev}</a>`;

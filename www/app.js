@@ -715,10 +715,15 @@ function saludoFiestaHTML() {
   const dia = diaEspecial();
   const f = (dia && FIESTA_DIAS[dia]) || FIESTA[tem];
   if (!f) return '';
-  if (dia) return `<div class="saludo-fiesta"><b>${typeof f.saludo === 'function' ? f.saludo() : f.saludo}</b><span>${f.sub}</span></div>`;
+  const texto = typeof f.saludo === 'function' ? f.saludo() : f.saludo;
+  // Se puede cerrar con la X y no vuelve hasta mañana
+  if (store.get('saludoCerrado', '') === `${hoyClave()}|${texto}`) return '';
+  const x = '<button class="sf-x" type="button" data-sf-x aria-label="Cerrar">✕</button>';
+  if (dia) return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span>${x}</div>`;
   const especial = tem === 'feria' || tem === 'semanasanta';
-  return `<div class="saludo-fiesta"><b>${f.saludo}</b><span>${f.sub}</span>${especial ? `<a class="sf-btn" href="#avisos">${busIco()} Ver servicios especiales de ${tem === 'feria' ? 'Feria' : 'Semana Santa'}</a>` : ''}</div>`;
+  return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span>${especial ? `<a class="sf-btn" href="#avisos">${busIco()} Ver servicios especiales de ${tem === 'feria' ? 'Feria' : 'Semana Santa'}</a>` : ''}${x}</div>`;
 }
+const hoyClave = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 darkMQ.addEventListener?.('change', () => { if (settings.theme === 'auto') applyTheme(); });
 const animMs = (ms) => (quieto() ? 0 : ms);
 document.addEventListener('click', (e) => { const a = e.target.closest('a[data-fam]'); if (a) store.set('fam', a.dataset.fam); }, true);
@@ -2496,6 +2501,8 @@ views.favoritas = (el) => {
   let stop = null, loading = false, results = null, dead = false;
   // Últimos tiempos guardados (< 10 min) para enseñarlos al instante al abrir, en vez de «Cargando…»
   const recientes = (codigo) => tiemposGuardados(codigo, 600000);
+  // Fila de arriba: «Tu año» (solo del 1 de dic al 15 de ene) y el botón de avisos, juntos y bajos
+  const filaFavoritas = () => { const b = window.anio?.bannerHTML?.({ mini: true }) || ''; return `<div class="fav-fila${b ? ' par' : ''}" id="fav-fila">${b}<div id="fav-avisos"></div></div>`; };
   function paint() {
     const { list, aplicado: porCerca } = cercania.ordenar(favs.list());
     if (!list.length) {
@@ -2545,16 +2552,15 @@ views.favoritas = (el) => {
       return true;
     }
     el.__marco = marco;
-    el.innerHTML = `<div class="stack view-anim"><div class="page-head row-between"><div><h1>Favoritas</h1><p>${porCerca ? '📍 Primero la que tienes más cerca' : 'Tus paradas con los tiempos en directo.'}</p></div><a class="btn ghost sm" href="#ruta">${ICON.route}Cómo llegar</a></div>
-      ${window.anio?.bannerHTML?.() || ''}
+    el.innerHTML = `<div class="stack view-anim"><div class="page-head row-between"><div><h1>Favoritas</h1>${porCerca ? '<p>📍 Primero la que tienes más cerca</p>' : ''}</div><a class="btn ghost sm" href="#ruta">${ICON.route}Cómo llegar</a></div>
+      ${filaFavoritas()}
+      <div id="fav-fiesta">${saludoFiestaHTML()}</div>
       <div id="fav-consejo">${consejos.html()}</div>
       <div id="fav-bajada">${window.bajadaHTML?.() || ''}</div>
       <div id="fav-offline">${offlineHTML()}</div>
       ${servicioHoyHTML()}
       <div id="fav-tusav">${tusAvisos}</div>
-      <div id="fav-fiesta">${saludoFiestaHTML()}</div>
       <div id="fav-noche">${nocturnasHTML()}</div>
-      <div id="fav-avisos"></div>
       <div id="fav-saldo">${tarjetasBajasHTML()}</div>
       <div id="fav-caduca">${tarjetasCaducanHTML()}</div>
       <div class="stack" id="fav-cards">${cards}</div>
@@ -2588,7 +2594,7 @@ views.favoritas = (el) => {
     } finally { loading = false; spin(false); }
   }
   function pintarAvisos() {
-    if (settings.avisosResumen !== false) window.avisosTussam?.favoritasHTML().then((h) => setHTML($('#fav-avisos', el), h)).catch(() => null);
+    if (settings.avisosResumen !== false) window.avisosTussam?.favoritasHTML({ solo: !$('#fav-fila .wr-banner', el) }).then((h) => setHTML($('#fav-avisos', el), h)).catch(() => null);
   }
   window.addEventListener('bussev-avisos', pintarAvisos);
   getParadas().then(() => { if (paint()) load(); actualizarWidget(); }).catch(() => { if (paint()) load(); });
@@ -2596,6 +2602,12 @@ views.favoritas = (el) => {
   stop = autoRefresh(load);
   // Quitar avisos (delegado: vale aunque la lista se repinte)
   el.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-sf-x]')) {
+      const t = e.target.closest('.saludo-fiesta')?.querySelector('b')?.textContent || '';
+      store.set('saludoCerrado', `${hoyClave()}|${t}`);
+      setHTML($('#fav-fiesta', el), '');
+      return;
+    }
     const del = e.target.closest('[data-av-del]');
     if (del) { await avisos.cancelar(Number(del.dataset.avDel)); toast('Aviso quitado'); paint(); return; }
     if (e.target.closest('[data-av-todos]')) { for (const x of avisos.list()) await avisos.cancelar(x.id); toast('Avisos quitados'); paint(); }

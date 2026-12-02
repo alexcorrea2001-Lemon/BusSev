@@ -78,6 +78,10 @@ public class ViajeAutoService extends Service implements LocationListener {
     private String proxLinea = "";
     private Location previa = null;
     private float distParada = -1, distInicial = -1, distMin = Float.MAX_VALUE;
+    // Para saber luego por qué no contó un viaje: cuántas posiciones llegaron y cuándo fue la última
+    private int nPos = 0;
+    private long ultimaPos = 0;
+    private float velMax = 0;
 
     /* El reloj (en las pruebas se simula) */
     long reloj() { return System.currentTimeMillis(); }
@@ -148,6 +152,7 @@ public class ViajeAutoService extends Service implements LocationListener {
             return START_REDELIVER_INTENT;
         }
         String datos = intent != null ? intent.getStringExtra("auto") : null;
+        if (datos != null) recuperarMuerto(this);   // si el seguimiento anterior lo paró Android, queda apuntado
         if (datos == null) datos = estado(this);
         if (datos == null) { stopSelf(); return START_NOT_STICKY; }
         try {
@@ -174,12 +179,13 @@ public class ViajeAutoService extends Service implements LocationListener {
                 }
                 cands.add(c);
             }
-            getSharedPreferences(LlegadaReceiver.PREFS, MODE_PRIVATE).edit().putString("auto", v.put("inicio", inicio).toString()).apply();
+            getSharedPreferences(LlegadaReceiver.PREFS, MODE_PRIVATE).edit().putString("auto", v.put("inicio", inicio).toString()).putLong("latido", System.currentTimeMillis()).apply();
         } catch (Exception e) { stopSelf(); return START_NOT_STICKY; }
         if (cands.isEmpty()) { parar(); return START_NOT_STICKY; }
         enRuta = false; terminado = false; mock = false; registrado = false; saltos = 0; salida = 0; ultimoEnParada = 0;
         proxMin = -1; segMin = -1; proxLinea = ""; previa = null; distParada = -1; distInicial = -1; distMin = Float.MAX_VALUE; ultimaNotif = "";
         llegando.clear(); hist.clear();
+        nPos = 0; ultimaPos = 0; velMax = 0;
         if (!fija.isEmpty()) sembrarPrevisto();
 
         canal();
@@ -194,6 +200,7 @@ public class ViajeAutoService extends Service implements LocationListener {
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, Energia.gpsMs(this, 8000), 0, this, Looper.getMainLooper());
         } catch (SecurityException e) { parar(); return START_NOT_STICKY; }
         h.removeCallbacksAndMessages(null);
+        latir();
         h.post(mirarTussam);
         h.postDelayed(vigilar, 30_000L);
         return START_REDELIVER_INTENT;
@@ -273,7 +280,7 @@ public class ViajeAutoService extends Service implements LocationListener {
 
     /* Cada 30 s: ¿se acabó la espera? ¿te has bajado? (también si el GPS deja de dar posiciones) */
     private final Runnable vigilar = new Runnable() {
-        public void run() { if (revisarTiempo()) h.postDelayed(this, 30_000L); }
+        public void run() { latir(); if (revisarTiempo()) h.postDelayed(this, 30_000L); }
     };
     /* Devuelve false si el viaje (o la espera) se ha acabado */
     boolean revisarTiempo() {
@@ -333,6 +340,8 @@ public class ViajeAutoService extends Service implements LocationListener {
     public void onLocationChanged(Location l) {
         if (l == null || terminado) return;
         if (Build.VERSION.SDK_INT >= 31 ? l.isMock() : (Build.VERSION.SDK_INT >= 18 && l.isFromMockProvider())) mock = true;
+        nPos++; ultimaPos = reloj();
+        if (l.hasSpeed() && l.getSpeed() > velMax) velMax = l.getSpeed();
         if (l.hasAccuracy() && l.getAccuracy() > 150) return;
         long ahora = reloj();
         double la = l.getLatitude(), lo = l.getLongitude();
@@ -488,33 +497,90 @@ public class ViajeAutoService extends Service implements LocationListener {
         } catch (Exception ignored) { }
     }
 
-    /* Viaje que no ha contado: se guarda igualmente, sin verificar y con el motivo, para que se vea
-       en «Tus últimos viajes» (no da sellos ni medallas ni cuenta en nada). Sin notificación. */
+    /* Viaje que no ha contado: se guarda igualmente, sin verificar y con el motivo y lo que vio el GPS, para que se
+       vea en «Tus últimos viajes» (no da sellos ni medallas ni cuenta en nada). Sin notificación.
+       Si ninguna línea llegó a avanzar ni una parada, no se sabe en cuál ibas: sale «?» en vez de una al azar. */
     void noContado(Cand c, String motivo) {
         if (registrado) return;
         registrado = true;
         try {
             if (c == null && enRuta) c = mejorCand();
             if (c == null && !fija.isEmpty()) c = cand(fija);
-            if (c == null && !cands.isEmpty()) c = cands.get(0);
-            if (c == null) return;
             long fin = reloj(), ini = salida > 0 ? salida : inicio;
+            String det = motivo + " · " + diag();
+            if (fija.isEmpty() && (c == null || c.actual == 0)) {
+                intento("?", codigo, nombreParada, codigo, nombreParada, ini, fin, 0, det, ini + "-" + codigo + "-no");
+                return;
+            }
+            if (c == null) return;
             int hasta = Math.max(0, Math.min(c.actual, c.cods.length - 1));
-            JSONObject v = new JSONObject();
-            v.put("id", ini + "-" + c.linea + "-no");
-            v.put("linea", c.etq);
-            v.put("desde", c.cods[0]);
-            v.put("desdeNombre", c.noms[0]);
-            v.put("hasta", c.cods[hasta]);
-            v.put("hastaNombre", c.noms[hasta]);
-            v.put("inicio", ini);
-            v.put("fin", fin);
-            v.put("paradas", hasta);
-            v.put("verificado", false);
-            v.put("motivo", motivo);
-            v.put("auto", true);
-            v.put("intento", true);
-            Pasaporte.guardar(this, v);
+            intento(c.etq, c.cods[0], c.noms[0], c.cods[hasta], c.noms[hasta], ini, fin, hasta, det, ini + "-" + c.linea + "-no");
+        } catch (Exception ignored) { }
+    }
+
+    static void intento(Context ctx, String etq, String desde, String desdeN, String hasta, String hastaN,
+                        long ini, long fin, int paradas, String motivo, String id) throws Exception {
+        JSONObject v = new JSONObject();
+        v.put("id", id);
+        v.put("linea", etq);
+        v.put("desde", desde);
+        v.put("desdeNombre", desdeN);
+        v.put("hasta", hasta);
+        v.put("hastaNombre", hastaN);
+        v.put("inicio", ini);
+        v.put("fin", fin);
+        v.put("paradas", paradas);
+        v.put("verificado", false);
+        v.put("motivo", motivo);
+        v.put("auto", true);
+        v.put("intento", true);
+        Pasaporte.guardar(ctx, v);
+    }
+    private void intento(String etq, String desde, String desdeN, String hasta, String hastaN,
+                         long ini, long fin, int paradas, String motivo, String id) throws Exception {
+        intento(this, etq, desde, desdeN, hasta, hastaN, ini, fin, paradas, motivo, id);
+    }
+
+    /* Lo que vio el GPS, para poder saber luego por qué no contó */
+    private String diag() {
+        if (nPos == 0) return "el GPS no dio ninguna posición";
+        return "GPS: " + nPos + (nPos == 1 ? " posición" : " posiciones") + ", la última hace " + hace(reloj() - ultimaPos)
+                + ", máx. " + Math.round(velMax * 3.6) + " km/h";
+    }
+    static String hace(long ms) {
+        long s = Math.max(0, ms / 1000);
+        return s < 90 ? s + " s" : (s + 30) / 60 + " min";
+    }
+
+    /* Mientras el seguimiento vive, apunta cada 30 s que sigue vivo y lo que lleva. Si Android lo mata (ahorro de
+       batería del fabricante), no puede decir nada: la próxima vez que se abra la app, recuperarMuerto lo encuentra. */
+    private void latir() {
+        getSharedPreferences(LlegadaReceiver.PREFS, MODE_PRIVATE).edit()
+                .putLong("latido", System.currentTimeMillis()).putInt("latidoPos", nPos).putLong("latidoUlt", ultimaPos)
+                .putBoolean("latidoRuta", enRuta).putBoolean("latidoCerca", enRuta || ultimoEnParada > 0 || distMin <= CERCA_M)
+                .putLong("latidoSalida", salida).apply();
+    }
+    /* Si hay un seguimiento apuntado pero lleva más de 4 min sin latir, Android lo paró: queda en «Tus últimos viajes» */
+    static void recuperarMuerto(Context c) {
+        try {
+            android.content.SharedPreferences sp = c.getSharedPreferences(LlegadaReceiver.PREFS, Context.MODE_PRIVATE);
+            String datos = sp.getString("auto", null);
+            long lat = sp.getLong("latido", 0), ahora = System.currentTimeMillis();
+            if (datos == null || lat == 0 || ahora - lat < 4 * 60_000L) return;
+            int n = sp.getInt("latidoPos", 0);
+            long ult = sp.getLong("latidoUlt", 0), salida = sp.getLong("latidoSalida", 0);
+            boolean cerca = sp.getBoolean("latidoCerca", false), ruta = sp.getBoolean("latidoRuta", false);
+            sp.edit().remove("auto").remove("latido").apply();
+            if (!cerca) return;     // solo mirabas la parada desde lejos: no hay nada que apuntar
+            JSONObject v = new JSONObject(datos);
+            long ini = salida > 0 ? salida : v.optLong("inicio", lat);
+            String cod = v.optString("codigo"), nom = v.optString("nombre"), etq = "?";
+            String fija = v.optString("fija", "");
+            if (!fija.isEmpty()) etq = fija;
+            String motivo = "Android paró el seguimiento " + (ruta ? "con el viaje en marcha" : "en la parada") + " (última señal hace "
+                    + hace(ahora - lat) + "; " + (n == 0 ? "el GPS no dio ninguna posición" : "GPS: " + n + (n == 1 ? " posición" : " posiciones")
+                    + (ult > 0 ? ", la última hace " + hace(ahora - ult) : "")) + "). Revisa que BusSev esté en batería «Sin restricciones»";
+            intento(c, etq, cod, nom, cod, nom, ini, lat, 0, motivo, ini + "-" + cod + "-parado");
         } catch (Exception ignored) { }
     }
 

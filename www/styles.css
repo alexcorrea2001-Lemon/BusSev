@@ -1953,7 +1953,7 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .a-letra .arr-dest .hacia { font-size: 15px; }
 /* Filtro de líneas dentro de la tarjeta de llegadas */
 .p-llegadas { padding: 0; overflow: hidden; }
-.p-llegadas > .p-lin { padding: 12px 14px 2px; }
+.p-llegadas > .p-lin { padding: 12px 14px 12px; }
 .p-llegadas > .p-lin + #p-board .board, .p-llegadas > .p-lin + #p-board .board-vacio { border-top: 0; }
 /* Cuando no hay autobuses: icono en un círculo, título y una línea; usa el color del texto de la tarjeta
    (así vale para todos los estilos de favorita) */
@@ -2006,13 +2006,13 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
    Oro: un velo dorado translúcido con brillos que se mueven. En los dos, la intensidad se nota de verdad. */
 .tc-holo.h-destello .hf, .tc-holo.h-oro .hf { mix-blend-mode: screen; }
 .tc-holo.h-destello .hf i, .tc-holo.h-oro .hf i { filter: none; }
-.tc-holo.h-destello { --arco: repeating-linear-gradient(118deg, transparent 0 120px, rgb(255 255 255 / .35) 134px, rgb(255 255 255 / .85) 141px, rgb(255 255 255 / .35) 148px, transparent 162px 300px); }
-.tc-holo.h-destello .base { opacity: calc(var(--fuerza, .48) * .6); }
-.tc-holo.h-destello .fuerte { opacity: calc(var(--fuerza, .48) * .45); }
-.tc-holo.h-oro { --arco: repeating-linear-gradient(118deg, rgb(255 214 110 / .0) 0px, rgb(255 214 110 / .55) 40px, rgb(255 244 200 / .9) 58px, rgb(230 170 50 / .45) 84px, rgb(255 214 110 / .0) 130px, rgb(255 214 110 / .0) 204px); }
-.tc-holo.h-oro::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, #f6d36b, #b8862b 55%, #f0c95a); mix-blend-mode: soft-light; opacity: calc(var(--fuerza, .48) * .45); }
-.tc-holo.h-oro .base { opacity: calc(var(--fuerza, .48) * .3); }
-.tc-holo.h-oro .fuerte { opacity: calc(var(--fuerza, .48) * .6); }
+.tc-holo.h-destello { --arco: repeating-linear-gradient(118deg, transparent 0 120px, rgb(255 255 255 / .16) 134px, rgb(255 255 255 / .42) 141px, rgb(255 255 255 / .16) 148px, transparent 162px 300px); }
+.tc-holo.h-destello .base { opacity: calc(var(--fuerza, .48) * .32); }
+.tc-holo.h-destello .fuerte { opacity: calc(var(--fuerza, .48) * .25); }
+.tc-holo.h-oro { --arco: repeating-linear-gradient(118deg, rgb(255 214 110 / .0) 0px, rgb(255 214 110 / .28) 40px, rgb(255 244 200 / .45) 58px, rgb(230 170 50 / .22) 84px, rgb(255 214 110 / .0) 130px, rgb(255 214 110 / .0) 204px); }
+.tc-holo.h-oro::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, #f6d36b, #b8862b 55%, #f0c95a); mix-blend-mode: soft-light; opacity: calc(var(--fuerza, .48) * .22); }
+.tc-holo.h-oro .base { opacity: calc(var(--fuerza, .48) * .16); }
+.tc-holo.h-oro .fuerte { opacity: calc(var(--fuerza, .48) * .32); }
 /* Purpurina: fila con icono e interruptor y una vista previa con los destellos */
 .pp-fila { display: flex; align-items: center; gap: 12px; }
 .pp-fila > div { flex: 1; min-width: 0; }
@@ -2071,3 +2071,24 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .p-llegadas .lf-chips.con-sel .lchip:not([aria-pressed="true"]) { opacity: .42; }
 .p-llegadas .lf-chips.con-sel .lchip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--lc); }
 .p-llegadas .lf-chips { padding: 4px 4px 4px 4px; margin: -4px; }
+
+/* ================= v2.1.2 Favoritas más compacta ================= */
+/* Una fila baja arriba: «Tu año» (solo en temporada) y los avisos de TUSSAM */
+.fav-fila { display: flex; gap: 8px; align-items: stretch; }
+.fav-fila:not(.par):has(#fav-avisos:empty) { display: none; }
+#fav-avisos:empty { display: none; }
+.fav-fila #fav-avisos { flex: 1; min-width: 0; display: flex; }
+.fav-fila .av-mini { flex: 1; min-width: 0; padding: 9px 12px; gap: 6px; }
+.fav-fila .av-mini .av-txt { flex: 1; min-width: 0; }
+.fav-fila .av-mini b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fav-fila .av-mini small { font-size: 12px; }
+.fav-fila .wr-banner.mini { flex: 1; min-width: 0; padding: 9px 10px 9px 12px; gap: 6px; border-radius: 14px; }
+.fav-fila .wr-banner.mini .wr-banner-n { font-size: 19px; }
+.fav-fila .wr-banner.mini .wr-banner-tx b { font-size: 14px; white-space: nowrap; }
+.fav-fila .wr-banner.mini svg { width: 16px; height: 16px; }
+/* La felicitación: una o dos líneas, con una X para cerrarla hasta mañana */
+.saludo-fiesta { display: block; padding: 10px 40px 10px 14px; }
+.saludo-fiesta b { display: inline; font-size: 15px; }
+.saludo-fiesta span { display: inline; font-size: 13px; }
+.saludo-fiesta .sf-btn { display: flex; margin-top: 8px; padding: 7px 12px; font-size: 13px; }
+.saludo-fiesta .sf-x { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .16); color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }

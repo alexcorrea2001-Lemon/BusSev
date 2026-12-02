@@ -368,7 +368,6 @@ views.pasaporte = (el) => {
     const viajes = s.viajes.slice(-8).reverse();
     el.innerHTML = `<div class="stack view-anim">
       <div class="detail-head"><a class="back" href="#tarjeta" data-back aria-label="Volver">${ICON.back}</a><div><h1>Pasaporte de Sevilla</h1><p>Sellos y medallas por tus viajes en bus.</p></div></div>
-      ${window.anio?.entradaHTML?.() || ''}
       <section class="ps-portada"><span class="ps-escudo grande">${pic('torre', '#e9c77b', 1.6).replace('<g ', '<svg viewBox="0 0 24 24"><g ').replace(/<\/g>$/, '</g></svg>')}</span>
         <div><b>${r.sellos} de ${LUGARES.length} sellos · ${r.medallas} de ${MEDALLAS.length} medallas</b><small>${r.viajes} ${r.viajes === 1 ? 'viaje verificado' : 'viajes verificados'}</small>
         <span class="ps-barra"><i style="width:${Math.round(100 * (r.sellos + r.medallas) / total)}%"></i></span></div></section>
@@ -382,7 +381,7 @@ views.pasaporte = (el) => {
       <div class="ps-sellos">${LUGARES.map(([id, n]) => { const t = s.logros[`s:${id}`]; return `<button type="button" class="ps-item${t ? ' ok' : ''}" data-ps="s:${id}">${selloSVG(id, { apagado: !t, fecha: t ? fmtFecha(t) : '' })}<span>${esc(n)}</span><small>${t ? fmtFecha(t) : 'Sin sellar'}</small></button>`; }).join('')}</div>
       <h2 class="ps-h">Medallas</h2>
       <div class="ps-medallas">${MEDALLAS.map(([id, n, d]) => { const t = s.logros[`m:${id}`]; return `<button type="button" class="ps-med${t ? ' ok' : ''}" data-ps="m:${id}">${medallaSVG(id, { apagado: !t })}<span class="ps-med-tx"><b>${esc(n)}</b><small>${esc(d)}</small></span>${t ? `<small class="ps-fecha">${fmtFecha(t)}</small>` : ''}</button>`; }).join('')}</div>
-      ${viajes.length ? `<h2 class="ps-h">Tus últimos viajes</h2><div class="list">${viajes.map((v) => `<div class="row-flat ps-viaje">${badge(v.linea, lineaFor(v.linea)?.color)}<div><b>${esc(v.desdeNombre || '')} → ${esc(v.hastaNombre || '')}</b><p class="help">${new Date(v.inicio).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${v.verificado ? '✅ Verificado' : `❌ No contó: ${esc(v.motivo || 'no se pudo comprobar')}`}</p></div></div>`).join('')}</div>` : ''}
+      ${viajes.length ? `<h2 class="ps-h">Tus últimos viajes</h2><div class="list">${viajes.map((v) => `<div class="row-flat ps-viaje">${badge(v.linea, lineaFor(v.linea)?.color)}<div><b>${esc(v.desdeNombre || '')}${v.hastaNombre && v.hastaNombre !== v.desdeNombre ? ` → ${esc(v.hastaNombre)}` : ''}</b><p class="help">${new Date(v.inicio).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${v.verificado ? '✅ Verificado' : `❌ No contó: ${esc(v.motivo || 'no se pudo comprobar')}`}</p></div></div>`).join('')}</div>` : ''}
     </div>`;
     el.querySelectorAll('[data-ps]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.ps, t = pasaporte.estado().logros[k];

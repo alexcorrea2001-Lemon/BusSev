@@ -179,6 +179,7 @@ public class ViajePlugin extends Plugin {
     /* Pasaporte: viajes que ha comprobado Android y aún no ha recogido la app */
     @PluginMethod
     public void viajesPendientes(PluginCall call) {
+        ViajeAutoService.recuperarMuerto(getContext());
         JSObject r = new JSObject();
         org.json.JSONArray a = Pasaporte.sacarPendientes(getContext());
         com.getcapacitor.JSArray out = new com.getcapacitor.JSArray();
@@ -317,6 +318,7 @@ public class ViajePlugin extends Plugin {
 
     @PluginMethod
     public void estadoViajeAuto(PluginCall call) {
+        ViajeAutoService.recuperarMuerto(getContext());
         JSObject r = new JSObject();
         r.put("activo", ViajeAutoService.estado(getContext()) != null);
         call.resolve(r);

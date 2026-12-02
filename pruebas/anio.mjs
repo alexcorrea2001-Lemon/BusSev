@@ -48,10 +48,7 @@ assert.equal(ev(`anio.anioResumen(new Date(2027, 0, 5).getTime())`), 2026);
 
 // Las historias: se abren, avanzan al tocar y terminan en la tarjeta para compartir
 await a.ir('#pasaporte', 400);
-if (ev('anio.temporada()')) {
-  assert.ok(a.$('a.wr-ent[href="#tuano"]'), 'entrada desde el Pasaporte (del 1 de diciembre al 15 de enero)');
-  assert.ok(a.$('a.wr-ent').compareDocumentPosition(a.$('.ps-portada')) & 4, 'encima de los sellos');
-} else assert.ok(!a.$('a.wr-ent'), 'fuera de temporada no sale');
+assert.ok(!a.$('a.wr-ent'), 'el Pasaporte ya no lleva la tarjeta de «Tu año» (queda en Favoritas)');
 await a.ir('#tuano', 500);
 const n = a.w.document.querySelectorAll('.wr-barras span').length;
 assert.ok(n >= 6, `hay historias (${n})`);
