@@ -468,7 +468,11 @@ setTimeout(programarAviso, 4000);
 // Si Favoritas ya se pintó antes de cargar esto, se añade el aviso del resumen
 try {
   const cab = document.querySelector('#view-favoritas .page-head');
-  if (cab && !document.querySelector('.wr-banner')) { const h = anio.bannerHTML(); if (h) cab.insertAdjacentHTML('afterend', h); }
+  const fila = document.querySelector('#view-favoritas #fav-fila');
+  if (fila && !fila.querySelector('.wr-banner')) {
+    const h = anio.bannerHTML({ mini: true });
+    if (h) { fila.insertAdjacentHTML('afterbegin', h); fila.classList.add('par'); window.dispatchEvent(new Event('bussev-avisos')); }
+  } else if (!fila && cab && !document.querySelector('.wr-banner')) { const h = anio.bannerHTML(); if (h) cab.insertAdjacentHTML('afterend', h); }
 } catch { /* nada */ }
 
 /* Copia de seguridad: los números del año (se limpian al restaurar; nunca se mezcla nada raro) */

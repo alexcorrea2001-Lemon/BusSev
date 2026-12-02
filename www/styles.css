@@ -2075,8 +2075,8 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 /* ================= v2.1.2 Favoritas más compacta ================= */
 /* Una fila baja arriba: «Tu año» (solo en temporada) y los avisos de TUSSAM */
 .fav-fila { display: flex; gap: 8px; align-items: stretch; }
-.fav-fila:not(.par):has(#fav-avisos:empty) { display: none; }
-#fav-avisos:empty { display: none; }
+.fav-fila:not(.par):not(:has(#fav-avisos *)) { display: none; }
+#fav-avisos:not(:has(*)) { display: none; }
 .fav-fila #fav-avisos { flex: 1; min-width: 0; display: flex; }
 .fav-fila .av-mini { flex: 1; min-width: 0; padding: 9px 12px; gap: 6px; }
 .fav-fila .av-mini .av-txt { flex: 1; min-width: 0; }

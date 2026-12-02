@@ -44,10 +44,14 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - Ordénalas como quieras (ves al momento en qué puesto queda la parada) y **agrúpalas** por títulos («Casa», «Trabajo»…).
 - **La más cercana, arriba** (opcional, en Ajustes): se ordenan solas según dónde estés; en casa sale primero «Casa»
   y en el trabajo, «Trabajo». Usa la última ubicación del móvil, sin preguntar.
-- Arriba te avisa de lo que importa hoy: **buses nocturnos**, **servicios especiales** (Feria, Semana Santa),
-  **festivos**, **saldo bajo** o **tarjeta a punto de caducar**, y si estás **sin conexión**.
-- Los **avisos de llegada** que tienes puestos, con su hora, para quitarlos de un toque.
-- Botón de **avisos de TUSSAM** que afectan a tus líneas, y el aviso dentro de cada parada a la que le toca.
+- Arriba, **una fila baja** con los **avisos de TUSSAM** que afectan a tus líneas y, del 1 de diciembre al 15 de
+  enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea y se **cierra con la X**
+  hasta mañana. Así tus paradas se ven casi desde el principio.
+- Te avisa de lo que importa hoy: **buses nocturnos** (plegados, se abren cuando quieres), **servicios especiales**
+  (Feria, Semana Santa), **festivos y fines de semana**, **saldo bajo** o **tarjeta a punto de caducar**, y si estás
+  **sin conexión**. Si ese día no hay ningún autobús (de noche, o TUSSAM no responde), lo dice claro en vez de dejar la lista vacía.
+- Los **avisos de llegada** que tienes puestos, con su hora y el anillo de lo que falta, para quitarlos de un toque.
+- El aviso de TUSSAM también sale dentro de cada parada a la que le toca.
 - **Consejos**: de vez en cuando (como mucho uno al día) una tarjetita con algo que la app hace y quizá no sabes.
   «Entendido» y no vuelve; «No más consejos» los apaga (se vuelven a encender en Ajustes).
 
@@ -64,9 +68,10 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 <a id="parada"></a>
 
 ### 🚏 Parada
-- Arriba: el nombre, tu nombre para ella, el **número de poste** y las **líneas que paran** (tócalas para ver su recorrido).
+- Arriba, limpio: el nombre, tu nombre para ella, el **número de poste** y la dirección.
 - Botones **Personalizar** (o Guardar) · **Cómo llegar** · **Avisar**.
-- **Minutos** que le faltan a cada línea, con **filtro de líneas** para ver solo la que te interesa.
+- **Minutos** que le faltan a cada línea. El **filtro son los propios números de línea**, con su color, dentro de
+  la tarjeta: toca uno y los demás se apagan. Abajo, el indicador **En directo**.
 - Si TUSSAM no da tiempos, te enseña los **próximos según el horario oficial**.
 - **Horario en esta parada**: todos los pasos del día de cada línea, según el horario oficial (GTFS).
 - **Mapa** con la parada, los autobuses que vienen y el camino que les queda (también en pantalla completa).
@@ -176,21 +181,25 @@ Las paradas que tienes cerca y cuánto le falta a cada autobús. Si tienes la ub
 - Guarda varias tarjetas y ordénalas (y elige cuál es la primera).
 - **Historial del saldo** con gráfica (las recargas salen en verde) y la **previsión**: «a tu ritmo (unos 5 € a la
   semana), te quedas sin saldo hacia el sábado 28». Se apunta cada vez que consultas la tarjeta.
+- **Válida hasta** y **cada viaje**: si la tarjeta lleva fecha de validez, la ves junto al saldo (y te avisa al
+  acercarse); si no, te dice lo que cuesta cada viaje. **Actualizar** repone los datos en su sitio, sin cerrar la tarjeta.
 - **Avisos**: te avisa si te queda poco saldo o si la tarjeta va a caducar. Al abrir la app revisa sola tus
   tarjetas (cada hora, cada 3 h o cada 6 h, a tu elección).
 - **Tarifas y títulos de viaje** actualizados desde la web de TUSSAM.
 
 #### 🎨 Personalizar cada tarjeta (con vista previa en directo, a pantalla completa)
-- **Tarjeta**: nombre, **icono** (tarjeta, autobús, persona, familia, casa, trabajo, estudios, compras, deporte, ocio,
-  favorita), **color** y **ocultar el número** (solo se ven los 4 últimos).
-- **Acabados**: **brillo holográfico** como el de las cartas coleccionables, en tres estilos — **Holo** (bandas de
-  arcoíris), **Cosmos** (el arcoíris dentro de burbujas y estrellas) y **Rayado** (rayitas finas) — con su
-  **intensidad** (suave, media o fuerte), en su propia pestaña «Brillo». La luz sigue tu dedo y se mueve al inclinar
-  el móvil; quieta no gasta nada. Y **purpurina**: destellos diminutos que se encienden de vez en cuando.
+- **Tarjeta**: nombre, **icono** (17: tarjeta, autobús, persona, familia, casa, trabajo, estudios, compras, deporte,
+  ocio, favorita, huella, avión, café, bici, música…), **color** y **ocultar el número** (solo se ven los 4 últimos).
+- **Acabados**: **brillo** como el de las cartas coleccionables, en cinco estilos — **Holo** (bandas de arcoíris),
+  **Cosmos** (el arcoíris dentro de burbujas y estrellas), **Rayado** (rayitas finas), **Destello** (una franja de
+  luz que cruza) y **Oro** (una lámina dorada) — con su **intensidad** (suave, media o fuerte), en su propia pestaña
+  «Brillo». La luz sigue tu dedo y se mueve al inclinar el móvil; quieta no gasta nada. Y **purpurina**: destellos
+  diminutos que se encienden de vez en cuando.
 - **Darle la vuelta**: toca la tarjeta abierta y gira en 3D. Por detrás, el **saldo**, los **viajes que te quedan**
   y la **caducidad**, como el reverso de una tarjeta de verdad.
-- **Diseño**: 10 dibujos de Sevilla — La Giralda, Torre del Oro, Puente de Triana, Azulejo, Plaza de España,
-  Las Setas, Farolillos, Caseta de Feria, Paso de palio y Nazarenos — o **una foto tuya** de fondo.
+- **Diseño**: 14 dibujos de Sevilla, al estilo cartel — La Giralda, Torre del Oro, Puente de Triana, Azulejo,
+  Plaza de España, Las Setas, Caseta de Feria, Paso de palio, Nazarenos, Naranjos, Arcos del Alcázar, Abanico,
+  Santa Cruz y Autobús — o **una foto tuya** de fondo.
 - **Marco**: dorado, plateado, bronce, oro rosa, arcoíris, neón, doble blanco, azulejo, lunares, cordón morado
   y madera. Cada marco se ve ya puesto sobre tu tarjeta con su dibujo o su foto.
 
@@ -214,6 +223,10 @@ Semana Santa, Feria, Navidad, Nochevieja, Reyes… Está en la pestaña **Tarjet
   cuando saliste, que tu posición ha ido **por su recorrido a la par que él** (adivina en qué línea vas aunque
   varias salgan de la misma parada) y que la ubicación **no es falsa** (apps de GPS simulado). Si ibas en coche
   o en bici por la misma calle, no cuenta.
+- **Tus últimos viajes** enseña también los que **no han contado, con el motivo** y lo que vio el GPS (cuántas
+  posiciones llegaron, la velocidad máxima…). Si no se sabe en qué línea ibas, sale «?» en vez de una al azar. Si
+  Android paró el seguimiento por el ahorro de batería del fabricante, lo anota («pon BusSev en batería *Sin
+  restricciones*»).
 - Cada viaje va **firmado** dentro de la app, así que no se pueden inventar viajes ni colarlos en una copia de
   seguridad: al restaurar solo entran los que tienen la firma buena.
 - **Mapa de sellos**: los 30 sitios en el mapa, los que tienes en color y los que te faltan en gris. Toca uno y te
@@ -226,7 +239,7 @@ Semana Santa, Feria, Navidad, Nochevieja, Reyes… Está en la pestaña **Tarjet
 <a id="tu-anio"></a>
 
 ### ✨ Tu año en BusSev
-Del **1 de diciembre al 15 de enero**, Favoritas te enseña tu resumen del año en **historias a pantalla completa**
+Del **1 de diciembre al 15 de enero**, Favoritas te enseña una tarjeta (**«Tu año»**, en la fila de arriba) con tu resumen del año en **historias a pantalla completa**
 (toca a la derecha para avanzar, a la izquierda para volver, mantén pulsado para pausar): los días que usaste BusSev
 y tu mes más busero, tu **parada y tu línea del año**, tu hora punta, tus viajes verificados (km, vueltas a la C1
 y CO₂ que no echó un coche), sellos y medallas, los avisos que te salvaron, lo que gastaste en el bonobús y
@@ -287,13 +300,17 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
   pantallas OLED.
 - **Pasos suaves**: al abrir una parada o una línea la pantalla **se desliza**, mientras cargan los tiempos ves su
   **silueta** en vez de un texto, y los botones dan una **vibración muy corta** al tocarlos (si la vibración está encendida).
-- **Icono de la app** a elegir: Clásico, Noche, Azulejo, Feria, Semana Santa, Giralda y Verde.
+- **Icono de la app** a elegir: Clásico, Noche, Azulejo, Feria, Semana Santa, Giralda, Verde y **Estaciones**
+  (cambia solo con cada estación y te avisa al hacerlo).
   (Al cambiarlo, Android quita el acceso de la pantalla de inicio y hay que volver a ponerlo: te avisa antes.)
 - **Sonido del aviso de llegada**: campanas, ding-dong, marimba o estación (se repite 3 veces), con botón para probarlo.
 - **Cielo de Sevilla** (opcional): la barra de arriba se pinta con el cielo real de Sevilla — amanecer, día,
   atardecer o noche con estrellas y la luna en su fase — y nubes o lluvia si las hay (previsión de Open-Meteo).
 - **Temáticas** que cambian solas: Navidad, Semana Santa, Feria y Halloween, con adornos y, si quieres,
-  **pasos, coches de caballos o carrozas** en el mapa en vez de autobuses.
+  **pasos, coches de caballos o carrozas** en el mapa en vez de autobuses. Y **Expo 92** (elegible cuando quieras):
+  los iconos de la Expo cayendo, la esfera y el monorraíl cruzando la barra de arriba.
+- **Tipo de letra**: Atkinson (la de siempre), Nunito (más redondeada) o Lexend (más abierta). Las horas y los
+  números de línea no cambian.
 - Cada cuánto **se actualizan los tiempos** y si ver los **autobuses en directo** en el mapa.
 - **Accesibilidad**: **modo sencillo** (solo lo esencial y botones grandes), tamaño del texto, botones más grandes,
   alto contraste, menos animaciones, vibración y **lectura en voz alta** (también al abrir una parada).
@@ -301,7 +318,8 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
   otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
 - **Actualizaciones**: busca, descarga e instala la versión nueva desde la propia app, y te enseña sus novedades:
   también, cuando la actualización automática de los lunes trae datos nuevos de TUSSAM, **qué líneas cambian de
-  recorrido, de paradas o de horario** y **cuáles cambian de calle en el mapa**.
+  recorrido, de paradas o de horario** y **cuáles cambian de calle en el mapa**. Cada publicación en *Releases*
+  lista además los cambios de esa versión, y los datos automáticos dicen qué han actualizado.
 
 
 <p align="center"><img src="docs/capturas/ajustes.jpg" alt="Ajustes: tema y temáticas" width="260"></p>
