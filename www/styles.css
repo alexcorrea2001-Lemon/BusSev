@@ -2088,6 +2088,6 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .fav-fila .wr-banner.mini svg { width: 16px; height: 16px; }
 /* La felicitación: una o dos líneas (se apaga en Ajustes) */
 .saludo-fiesta { display: block; padding: 10px 14px; }
-.saludo-fiesta b { display: inline; font-size: 15px; }
-.saludo-fiesta span { display: inline; font-size: 13px; }
+.saludo-fiesta b { display: block; font-size: 17px; }
+.saludo-fiesta span { display: block; margin-top: 2px; font-size: 14px; }
 .saludo-fiesta .sf-btn { display: flex; margin-top: 8px; padding: 7px 12px; font-size: 13px; }
