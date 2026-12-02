@@ -2086,9 +2086,8 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .fav-fila .wr-banner.mini .wr-banner-n { font-size: 19px; }
 .fav-fila .wr-banner.mini .wr-banner-tx b { font-size: 14px; white-space: nowrap; }
 .fav-fila .wr-banner.mini svg { width: 16px; height: 16px; }
-/* La felicitación: una o dos líneas, con una X para cerrarla hasta mañana */
-.saludo-fiesta { display: block; padding: 10px 40px 10px 14px; }
+/* La felicitación: una o dos líneas (se apaga en Ajustes) */
+.saludo-fiesta { display: block; padding: 10px 14px; }
 .saludo-fiesta b { display: inline; font-size: 15px; }
 .saludo-fiesta span { display: inline; font-size: 13px; }
 .saludo-fiesta .sf-btn { display: flex; margin-top: 8px; padding: 7px 12px; font-size: 13px; }
-.saludo-fiesta .sf-x { position: absolute; right: 6px; top: 6px; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgb(255 255 255 / .16); color: inherit; font-size: 14px; line-height: 1; cursor: pointer; }

@@ -22,7 +22,7 @@ const store = {
 };
 const DEFAULTS = {
   theme: 'dark', color: 'rojo', refresh: 30, liveLines: true, mapStyle: 'oscuro',
-  tematicaAuto: true, tematica: 'normal', cieloSevilla: false, contarViajes: true, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
+  tematicaAuto: true, felicitaciones: true, tematica: 'normal', cieloSevilla: false, contarViajes: true, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
   voz: false, vozAuto: false, letraGrande: false, escalaTexto: 1.22, altoContraste: false, menosAnimaciones: false, vibrar: true, botonesGrandes: false,
   modoSencillo: false,
   revisarCada: 3, avisosTussam: 'mias', avisosSilencio: true, silencioDesde: '23:00', silencioHasta: '08:00', avisosResumen: true, avisosTarjetas: true, avisosParada: true, avisosLinea: true, saldoURL: '', tiemposServidor: false, fondo: '', vehiculosFiesta: false, avisarVersion: true,
@@ -716,14 +716,12 @@ function saludoFiestaHTML() {
   const f = (dia && FIESTA_DIAS[dia]) || FIESTA[tem];
   if (!f) return '';
   const texto = typeof f.saludo === 'function' ? f.saludo() : f.saludo;
-  // Se puede cerrar con la X y no vuelve hasta mañana
-  if (store.get('saludoCerrado', '') === `${hoyClave()}|${texto}`) return '';
-  const x = '<button class="sf-x" type="button" data-sf-x aria-label="Cerrar">✕</button>';
-  if (dia) return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span>${x}</div>`;
+  // Se apaga en Ajustes → Apariencia → «Felicitación en Favoritas» (viene encendida)
+  if (settings.felicitaciones === false) return '';
+  if (dia) return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span></div>`;
   const especial = tem === 'feria' || tem === 'semanasanta';
-  return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span>${especial ? `<a class="sf-btn" href="#avisos">${busIco()} Ver servicios especiales de ${tem === 'feria' ? 'Feria' : 'Semana Santa'}</a>` : ''}${x}</div>`;
+  return `<div class="saludo-fiesta"><b>${texto}</b> <span>${f.sub}</span>${especial ? `<a class="sf-btn" href="#avisos">${busIco()} Ver servicios especiales de ${tem === 'feria' ? 'Feria' : 'Semana Santa'}</a>` : ''}</div>`;
 }
-const hoyClave = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 darkMQ.addEventListener?.('change', () => { if (settings.theme === 'auto') applyTheme(); });
 const animMs = (ms) => (quieto() ? 0 : ms);
 document.addEventListener('click', (e) => { const a = e.target.closest('a[data-fam]'); if (a) store.set('fam', a.dataset.fam); }, true);
@@ -2602,12 +2600,6 @@ views.favoritas = (el) => {
   stop = autoRefresh(load);
   // Quitar avisos (delegado: vale aunque la lista se repinte)
   el.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-sf-x]')) {
-      const t = e.target.closest('.saludo-fiesta')?.querySelector('b')?.textContent || '';
-      store.set('saludoCerrado', `${hoyClave()}|${t}`);
-      setHTML($('#fav-fiesta', el), '');
-      return;
-    }
     const del = e.target.closest('[data-av-del]');
     if (del) { await avisos.cancelar(Number(del.dataset.avDel)); toast('Aviso quitado'); paint(); return; }
     if (e.target.closest('[data-av-todos]')) { for (const x of avisos.list()) await avisos.cancelar(x.id); toast('Avisos quitados'); paint(); }
@@ -3716,6 +3708,7 @@ views.ajustes = (el, cat) => {
         <div class="tem-grid">${Object.entries(TEMATICAS).map(([k, t]) => `<button type="button" class="tem${tem === k ? ' on' : ''}" data-tem="${k}" aria-pressed="${!settings.tematicaAuto && settings.tematica === k}">
           <span class="tem-prev" data-t="${k}"><img src="/img/buses/${t.bus}.webp" alt="" loading="lazy"></span><b>${esc(t.nombre)}</b>
           <small>${k === 'normal' ? 'Resto del año' : F[k] ? prox(k) : 'Cuando tú quieras'}</small></button>`).join('')}</div>
+        ${sw('felicitaciones', settings.felicitaciones !== false, 'Felicitación en Favoritas', 'El mensaje de cada fiesta (Navidad, Feria, Reyes…) que sale arriba, bajo el título. Apágalo si no quieres verlo.')}
         <p>Toca una para ponerla a mano (se queda hasta que vuelvas a activar el cambio automático). Las fechas de la Feria se calculan a partir de la Semana Santa; si un año no coinciden, ponla a mano.</p>
         <div class="dia-prueba"><div class="dp-cab"><b>Días especiales de Navidad</b>${pruebaDia ? '<button type="button" class="dp-quitar" data-dia="">Quitar</button>' : ''}</div>
           <div class="dp-grid">${[['papanoel', '🎅', 'Navidad', '25 dic'], ['nochevieja', '🍇', 'Nochevieja', '31 dic'], ['anonuevo', '🎆', 'Año Nuevo', '1 ene'], ['reyes', '👑', 'Reyes', '6 ene']].map(([k, e, t, f]) => `<button type="button" class="dp-dia${pruebaDia === k ? ' on' : ''}" data-dia="${k}" aria-pressed="${pruebaDia === k}"><span class="dp-e" aria-hidden="true">${e}</span><b>${t}</b><small>${f}</small></button>`).join('')}</div>

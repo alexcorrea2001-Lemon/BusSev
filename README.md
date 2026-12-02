@@ -45,8 +45,8 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **La más cercana, arriba** (opcional, en Ajustes): se ordenan solas según dónde estés; en casa sale primero «Casa»
   y en el trabajo, «Trabajo». Usa la última ubicación del móvil, sin preguntar.
 - Arriba, **una fila baja** con los **avisos de TUSSAM** que afectan a tus líneas y, del 1 de diciembre al 15 de
-  enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea y se **cierra con la X**
-  hasta mañana. Así tus paradas se ven casi desde el principio.
+  enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea; se apaga en
+  *Ajustes → Apariencia* si no la quieres. Así tus paradas se ven casi desde el principio.
 - Te avisa de lo que importa hoy: **buses nocturnos** (plegados, se abren cuando quieres), **servicios especiales**
   (Feria, Semana Santa), **festivos y fines de semana**, **saldo bajo** o **tarjeta a punto de caducar**, y si estás
   **sin conexión**. Si ese día no hay ningún autobús (de noche, o TUSSAM no responde), lo dice claro en vez de dejar la lista vacía.
