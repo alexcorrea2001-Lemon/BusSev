@@ -904,8 +904,8 @@ function getShape(numero, sentido, stops, vivo = false) {
     // Siempre se usa la geometría real por calle si existe.
     pts = []; let la = 0, lo = 0;
     for (let i = 0; i + 1 < r.d.length; i += 2) { la += r.d[i]; lo += r.d[i + 1]; pts.push([la / 1e5, lo / 1e5]); }
-    if (Array.isArray(r.s) && r.s.length === stops.length) {
-      idx = r.s;   // las paradas cuadran con las guardadas: se usan tal cual
+    if (!vivo && Array.isArray(r.s) && r.s.length === stops.length) {
+      idx = r.s;   // las paradas cuadran con las guardadas: se usan tal cual (con las paradas en vivo nunca: pueden ser otras aunque haya las mismas)
     } else {
       // El nº de paradas en vivo no coincide con el guardado: se recoloca cada parada sobre el trazado real
       // (antes, al no coincidir, se tiraba el trazado y se dibujaban líneas rectas).
