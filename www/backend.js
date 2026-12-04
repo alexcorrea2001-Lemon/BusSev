@@ -59,7 +59,7 @@
   const anotarDiag = (s) => { diagVivo = s; try { localStorage.setItem('bussev.diagVivo', s); } catch { /* */ } };
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   async function recorridoLive(numero, { fresco = false } = {}) {
-    const clave = fresco ? 'recv.' + numero : 'rec.' + numero;
+    const clave = fresco ? 'recw.' + numero : 'rec.' + numero;
     const c = leerCache(clave, fresco ? 6 * 3600_000 : undefined); if (c) return c;
     const dg = [];
     const info = (await lineasLive().catch((e) => { dg.push(`líneas: ${e?.message || 'error'}`); return []; })).find((x) => x.numero === numero);
@@ -108,6 +108,14 @@
     const por = {};
     for (const p of live) (por[p.sentido] ??= []).push(p);
     for (const k of Object.keys(por)) por[k].sort((x, y) => x.orden - y.orden);
+    const local0 = recorrido.get(numero) || [];
+    const nom = (c) => (paradaByCode.get(c)?.nombre || c);
+    const resumen = Object.keys(por).map((s) => {
+      const vivas = por[s].map((p) => p.codigo), guard = local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo);
+      const nuevas = vivas.filter((c) => !guard.includes(c)), fuera = guard.filter((c) => !vivas.includes(c));
+      return `sentido ${s}: TUSSAM ${vivas.length} paradas, guardadas ${guard.length}${nuevas.length ? '; nuevas: ' + nuevas.map((c) => c + ' ' + nom(c)).join(', ') : ''}${fuera.length ? '; ya no están: ' + fuera.join(', ') : ''}${!nuevas.length && !fuera.length ? '; iguales' : ''}`;
+    }).join(' | ');
+    anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${resumen}`);
     if (Object.values(por).some((arr) => arr.length < 2)) return null;
     const local = recorrido.get(numero);
     if (local && local.length) {
