@@ -893,9 +893,10 @@ getParadas().catch(() => null);
 getLineas().catch(() => null);
 
 /* Recorrido por calles (si está calculado) o en recta entre paradas. */
-function getShape(numero, sentido, stops) {
+function getShape(numero, sentido, stops, vivo = false) {
   const key = `${numero}|${sentido}`;
-  if (cache.shapes.has(key)) return cache.shapes.get(key);
+  const kc = vivo ? key + '|v' : key;
+  if (cache.shapes.has(kc)) return cache.shapes.get(kc);
   let pts, idx;
   const r = window.BUSSEV_RECORRIDOS?.[key];
   const tieneTrazado = r && Array.isArray(r.d) && r.d.length >= 4;
@@ -922,7 +923,7 @@ function getShape(numero, sentido, stops) {
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + haversine(pts[i - 1], pts[i]));
   const shape = { pts, idx, cum, porCalle: tieneTrazado };
-  cache.shapes.set(key, shape);
+  cache.shapes.set(kc, shape);
   return shape;
 }
 
@@ -2226,11 +2227,13 @@ function dibujarDesvio(bm, stops, shape, dv, marcas) {
 /* Dibuja una línea completa con sus buses en directo sobre un mapa */
 function lineController(bm, markers, { onStatus, onBuses } = {}) {
   let stopLive = null, seq = 0, cur = null;
-  async function show(l, sentido) {
-    const ruta = await getRuta(l.numero);
+  const vivoPor = new Map();   // línea -> paradas que da TUSSAM ahora (si se han podido pedir y son fiables)
+  async function show(l, sentido, vivo = null) {
+    if (!vivo) { const v = vivoPor.get(l.numero); if (v?.[sentido]?.length) vivo = v; }
+    const ruta = vivo || await getRuta(l.numero);
     const stops = ruta[sentido] || [];
     const lc = safeColor(l.color, '#555555');
-    const shape = getShape(l.numero, sentido, stops);
+    const shape = getShape(l.numero, sentido, stops, !!vivo);
     bm.source('bs-route', fc([lineF(shape.pts, { color: lc })]));
     // Los puntos de parada se colocan SOBRE la línea (el punto del trazado más cercano a cada parada), no en
     // la coordenada de la acera, para que se vean pegados al recorrido y no flotando a un lado.
@@ -2239,6 +2242,17 @@ function lineController(bm, markers, { onStatus, onBuses } = {}) {
     markers.clear();
     bm.fit(shape.pts, { padding: { top: 120, bottom: 40, left: 30, right: 30 } });
     cur = { l, sentido, stops };
+    // Las paradas guardadas en la app pueden estar anticuadas (desvíos, paradas nuevas): se piden a TUSSAM en segundo
+    // plano y, si cambian, se vuelve a dibujar. Si falla o no es fiable, se queda lo que ya se ve.
+    if (!vivo && !vivoPor.has(l.numero) && window.BusSevBackend?.recorridoVivo) {
+      window.BusSevBackend.recorridoVivo(l.numero).then((por) => {
+        if (!por) { vivoPor.set(l.numero, null); return; }
+        const cods = (a) => (a || []).map((p) => p.codigo).join(',');
+        vivoPor.set(l.numero, cods(por[sentido]) === cods(stops) && Object.keys(por).every((s) => cods(por[s]) === cods(ruta[s])) ? null : por);
+        const v = vivoPor.get(l.numero);
+        if (v && cur && cur.l.numero === l.numero && cur.sentido === sentido && v[sentido]?.length) show(l, sentido, v);
+      }).catch(() => {});
+    }
     parar();
     if (!settings.liveLines) { onStatus?.('Autobuses en directo desactivados (botón ' + busIco() + ' del mapa o Ajustes).', true); return; }
     live();

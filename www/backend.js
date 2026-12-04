@@ -41,7 +41,7 @@
      se piden las paradas de la línea a TUSSAM en directo y se guardan 7 días. */
   const caducados = () => !!D.caduca && Date.now() > Date.parse(D.caduca + 'T23:59:59');
   const fhTussam = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-  const leerCache = (k) => { try { const v = JSON.parse(localStorage.getItem('bussev.live.' + k) || 'null'); return v && Date.now() - v.at < 7 * 86400_000 ? v.data : null; } catch { return null; } };
+  const leerCache = (k, ms = 7 * 86400_000) => { try { const v = JSON.parse(localStorage.getItem('bussev.live.' + k) || 'null'); return v && Date.now() - v.at < ms ? v.data : null; } catch { return null; } };
   const guardarCache = (k, data) => { try { localStorage.setItem('bussev.live.' + k, JSON.stringify({ at: Date.now(), data })); } catch { /* sin espacio */ } };
   let lineasLiveP = null;
   async function lineasLive() {
@@ -53,8 +53,9 @@
     }).finally(() => { lineasLiveP = null; });
     return lineasLiveP;
   }
-  async function recorridoLive(numero) {
-    const c = leerCache('rec.' + numero); if (c) return c;
+  async function recorridoLive(numero, { fresco = false } = {}) {
+    const clave = fresco ? 'recv.' + numero : 'rec.' + numero;
+    const c = leerCache(clave, fresco ? 6 * 3600_000 : undefined); if (c) return c;
     const info = (await lineasLive()).find((x) => x.numero === numero);
     if (!info) return null;
     const out = [];
@@ -68,7 +69,7 @@
         out.push({ ...base, codigo, nombre: base.nombre || String(n?.descripcion?.texto || `Parada ${codigo}`).slice(0, 120), latitud: lat, longitud: lon, sentido, orden });
       });
     }
-    if (out.length) guardarCache('rec.' + numero, out);
+    if (out.length) guardarCache(clave, out);
     return out.length ? out : null;
   }
   async function recorridoDe(numero) {
@@ -80,6 +81,25 @@
       return live;
     }
     return local || null;
+  }
+
+  /* Paradas de la línea tal y como las da TUSSAM AHORA (desvíos, paradas nuevas). Solo para dibujar el mapa de una
+     línea. Devuelve { sentido: [paradas] } o null si no hay datos fiables (sin internet, respuesta rara o que no se
+     parece a la lista guardada): entonces la app se queda con la lista que lleva dentro. Se guarda 6 horas. */
+  async function recorridoVivo(numero) {
+    const live = await recorridoLive(numero, { fresco: true }).catch(() => null);
+    if (!live || !live.length) return null;
+    const por = {};
+    for (const p of live) (por[p.sentido] ??= []).push(p);
+    for (const k of Object.keys(por)) por[k].sort((x, y) => x.orden - y.orden);
+    if (Object.values(por).some((arr) => arr.length < 2)) return null;
+    const local = recorrido.get(numero);
+    if (local && local.length) {
+      const cods = new Set(local.map((p) => p.codigo));
+      const comunes = live.filter((p) => cods.has(p.codigo)).length;
+      if (comunes < live.length * 0.5) return null;   // no se parece a lo guardado: no nos fiamos
+    }
+    return por;
   }
 
   class HttpError extends Error { constructor(status, msg) { super(msg || `HTTP ${status}`); this.status = status; } }
@@ -511,5 +531,5 @@
   const ultimo = (codigo) => { const v = leerUltimo(codigo); return v ? { ...v.data, stale: true, cached_at: new Date(v.at).toISOString() } : null; };
   // Pide el token OAuth por adelantado al arrancar, para que la primera consulta no espere a autenticarse
   const precalentar = () => { try { pedirToken().catch(() => {}); } catch { /* da igual */ } };
-  window.BusSevBackend = { get, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
+  window.BusSevBackend = { get, recorridoVivo, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
 })();
