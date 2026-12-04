@@ -3810,6 +3810,7 @@ views.ajustes = (el, cat) => {
         <p>No tiene anuncios ni seguimiento, y no envía a nadie tu ubicación ni tus viajes. Tus favoritas, tarjetas, viajes y medallas se guardan solo en este móvil (y en la copia de seguridad si la haces).</p>
         <p>Permisos: internet; ubicación (opcional, solo mientras usas la app; «todo el tiempo» solo si activas «Contar también con el aviso de llegada» en el Pasaporte, y solo en los minutos antes de tu aviso); NFC (solo con la pestaña Tarjeta abierta); notificaciones (solo si activas algún aviso); alarmas exactas (para que los avisos suenen a su hora) e instalar apps (solo para actualizar BusSev).</p></div>
       <div class="set-group"><h3>Datos de líneas y paradas</h3><p>Datos oficiales de TUSSAM ${dc ? `válidos hasta el ${dc.toLocaleDateString('es-ES')}` : ''}. ${window.BusSevBackend?.caducados?.() ? 'Ya han caducado: la app pide los recorridos a TUSSAM en directo.' : 'Cuando caduquen, la app pedirá los recorridos a TUSSAM en directo.'} Recorridos por calle: ${Object.keys(window.BUSSEV_RECORRIDOS || {}).length ? 'sí' : 'en línea recta'}. Mapas: © OpenStreetMap, OpenFreeMap, OpenMapTiles.</p>
+        <p class="help">Paradas en vivo (mapa de una línea): ${esc(window.BusSevBackend?.diagVivo || 'aún no se ha consultado ninguna línea.')}</p>
         <p>BusSev es una app personal, sin relación con TUSSAM.</p></div>`,
     };
     const c = AJ_CATS.find((x) => x.id === cat);

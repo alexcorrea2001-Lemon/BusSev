@@ -53,22 +53,38 @@
     }).finally(() => { lineasLiveP = null; });
     return lineasLiveP;
   }
+  /* Qué ha pasado en la última consulta de paradas en vivo (para saber por qué no cambian): se enseña en Ajustes. */
+  let diagVivo = '';
+  try { diagVivo = localStorage.getItem('bussev.diagVivo') || ''; } catch { /* */ }
+  const anotarDiag = (s) => { diagVivo = s; try { localStorage.setItem('bussev.diagVivo', s); } catch { /* */ } };
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   async function recorridoLive(numero, { fresco = false } = {}) {
     const clave = fresco ? 'recv.' + numero : 'rec.' + numero;
     const c = leerCache(clave, fresco ? 6 * 3600_000 : undefined); if (c) return c;
-    const info = (await lineasLive()).find((x) => x.numero === numero);
-    if (!info) return null;
+    const dg = [];
+    const info = (await lineasLive().catch((e) => { dg.push(`líneas: ${e?.message || 'error'}`); return []; })).find((x) => x.numero === numero);
+    if (!info) { if (fresco) anotarDiag(`Línea ${numero}: no se ha encontrado en la lista de TUSSAM. ${dg.join(' ')}`.trim()); return null; }
     const out = [];
     for (const sentido of [1, 2]) {
-      const j = await fetchApi(`/INFOTUS/api/v2/nodosLinea/${encodeURIComponent(info.id)}?sentido=${sentido}&fecha=${encodeURIComponent(fhTussam())}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      (Array.isArray(j) ? j : Array.isArray(j?.result) ? j.result : []).forEach((n, orden) => {
-        const codigo = String(n?.codigo ?? '');
-        const lat = (n?.posicion?.latitudE6 || 0) / 1e6, lon = (n?.posicion?.longitudE6 || 0) / 1e6;
-        if (!/^\d{1,7}$/.test(codigo) || !lat || !lon) return;
+      let estado = '';
+      const j = await fetchApi(`/INFOTUS/api/v2/nodosLinea/${encodeURIComponent(info.id)}?sentido=${sentido}&fecha=${encodeURIComponent(fhTussam())}`)
+        .then((r) => { estado = `HTTP ${r.status}`; return r.ok ? r.json() : null; }).catch((e) => { estado = `fallo ${e?.message || ''}`.trim(); return null; });
+      const lista = Array.isArray(j) ? j : Array.isArray(j?.result) ? j.result : Array.isArray(j?.nodos) ? j.nodos : Array.isArray(j?.paradas) ? j.paradas : [];
+      let validas = 0;
+      lista.forEach((n, orden) => {
+        const codigo = String(n?.codigo ?? n?.codigoParada ?? n?.idParada ?? n?.parada?.codigo ?? n?.nodo?.codigo ?? '');
         const base = paradaByCode.get(codigo) || {};
-        out.push({ ...base, codigo, nombre: base.nombre || String(n?.descripcion?.texto || `Parada ${codigo}`).slice(0, 120), latitud: lat, longitud: lon, sentido, orden });
+        const pos = n?.posicion || n?.parada?.posicion || n?.nodo?.posicion || n || {};
+        let lat = num(pos.latitudE6) / 1e6 || num(pos.latitud) || num(pos.lat) || 0;
+        let lon = num(pos.longitudE6) / 1e6 || num(pos.longitud) || num(pos.lon) || 0;
+        if (!lat || !lon) { lat = base.latitud || 0; lon = base.longitud || 0; }
+        if (!/^\d{1,7}$/.test(codigo) || !lat || !lon) return;
+        validas++;
+        out.push({ ...base, codigo, nombre: base.nombre || String(n?.descripcion?.texto || n?.nombre || `Parada ${codigo}`).slice(0, 120), latitud: lat, longitud: lon, sentido, orden });
       });
+      dg.push(`sentido ${sentido}: ${estado || 'sin respuesta'}, ${lista.length} elementos, ${validas} paradas válidas${lista.length && !validas ? ' · campos: ' + Object.keys(lista[0] || {}).slice(0, 8).join(',') : ''}`);
     }
+    if (fresco) anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${dg.join(' | ')}`);
     if (out.length) guardarCache(clave, out);
     return out.length ? out : null;
   }
@@ -531,5 +547,5 @@
   const ultimo = (codigo) => { const v = leerUltimo(codigo); return v ? { ...v.data, stale: true, cached_at: new Date(v.at).toISOString() } : null; };
   // Pide el token OAuth por adelantado al arrancar, para que la primera consulta no espere a autenticarse
   const precalentar = () => { try { pedirToken().catch(() => {}); } catch { /* da igual */ } };
-  window.BusSevBackend = { get, recorridoVivo, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
+  window.BusSevBackend = { get, recorridoVivo, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
 })();
