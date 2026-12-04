@@ -14,7 +14,8 @@ const OSRM = process.env.OSRM_URL || 'https://router.project-osrm.org';
 const ROOT = new URL('..', import.meta.url).pathname;
 const MAX_WAYPOINTS = 80;
 let MAX_AJUSTE = 10;          // el servidor público de OSRM solo encaja trazados de pocas paradas de una vez
-const VERSION_CALCULO = 12;   // 12: la línea empieza y acaba en la 1ª y la última parada; si el oficial nuevo se aparta de las paradas, se queda el dibujo anterior
+const VERSION_CALCULO = 13;   // 13: con un desvío (pocas paradas de en medio fuera del trazado oficial) manda el oficial, como la app de TUSSAM
+                              // 12: la línea empieza y acaba en la 1ª y la última parada; si el oficial nuevo se aparta de las paradas, se queda el dibujo anterior
                               // 11: trazado OFICIAL ajustado a las calles de OSM con la red guardada en la rama «calles-osm»
                               //     (10: oficial + OSRM /match; 9: oficial; 8: OSM solo-TUSSAM; 7: mediana; 6: shapes/OSM/OSRM)
 const PAUSA_MS = Number(process.env.OSRM_PAUSA_MS ?? 1100); // el servidor público pide como mucho 1 consulta por segundo
@@ -333,7 +334,14 @@ async function montarOficial(m, stopsLL, rapido) {
   const { body, bodyIdx, dists } = m;
   const n = stopsLL.length, L = body.length;
   const lejos = dists.map((d) => d > U);
-  if (!lejos.some(Boolean)) return { pts: body, idx: bodyIdx };   // todo sobre el trazado oficial: tal cual
+  // Paradas de EN MEDIO que el trazado oficial no toca (un desvío por obras: TUSSAM cambia el dibujo y deja la lista
+  // de paradas como estaba). Si son pocas (≤ 20 %), manda el trazado oficial, que es lo que enseña la app de TUSSAM:
+  // esas paradas quedan sin línea encima en vez de torcer el recorrido hasta ellas. Los extremos sí se enlazan.
+  const medio = lejos.map((l, i) => l && i > 0 && i < n - 1);
+  const pocas = medio.filter(Boolean).length;
+  const desvio = pocas > 0 && pocas <= Math.max(1, Math.floor(n * 0.2)) && !lejos[0] && !lejos[n - 1];
+  if (desvio) { for (let i = 0; i < n; i++) if (medio[i]) lejos[i] = false; }
+  if (!lejos.some(Boolean)) return { pts: body, idx: bodyIdx, desviadas: desvio ? pocas : 0 };   // todo sobre el trazado oficial: tal cual
 
   const punto = (k) => (lejos[k] ? stopsLL[k] : body[bodyIdx[k]]);   // dónde se coloca cada parada
   const pts = [];
@@ -368,7 +376,7 @@ async function montarOficial(m, stopsLL, rapido) {
   if (!lejos[n - 1] && bodyIdx[n - 1] < L - 1) mete(body.slice(bodyIdx[n - 1] + 1), false);
 
   const linea = pts.length >= 2 ? pts : body;
-  return { pts: linea, idx: indices(linea, stopsLL), rerutadas: lejos.filter(Boolean).length };
+  return { pts: linea, idx: indices(linea, stopsLL), rerutadas: lejos.filter(Boolean).length, desviadas: desvio ? pocas : 0 };
 }
 let rehechos = 0, rarosQuedan = 0;
 const MAX_REHECHOS = Number(process.env.OSRM_MAX_REHECHOS ?? 150);
@@ -442,6 +450,7 @@ if (!process.env.BUSSEV_SOLO_FUNCIONES) for (const [k, lista] of grupos) {
       for (const [lat, lon] of pts) { const L = Math.round(lat * 1e5), N = Math.round(lon * 1e5); d.push(L - pl, N - pn); pl = L; pn = N; }
       salida[k] = { d, s: idx };
       ok++; oficialUsados++; if (pegada) pegadosOSM++;
+      if (r.desviadas) process.stdout.write(`↪ ${k}: ${r.desviadas} parada(s) de en medio fuera del trazado oficial (desvío): se dibuja el oficial\n`);
       process.stdout.write(`✓ ${k} (trazado oficial de TUSSAM, ${stops.length} paradas, ±${Math.round(m.coste)} m${pegada ? ', ajustado a la calle' : ''}${r.rerutadas ? `, ${r.rerutadas} por calle` : ''}${anterior ? '; el oficial nuevo se aparta de las paradas: se queda el dibujo anterior' : ''})\n`);
       continue;
     }
