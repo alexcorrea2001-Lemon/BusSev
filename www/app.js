@@ -895,7 +895,8 @@ getLineas().catch(() => null);
 /* Recorrido por calles (si está calculado) o en recta entre paradas. */
 function getShape(numero, sentido, stops, vivo = false) {
   const key = `${numero}|${sentido}`;
-  const kc = vivo ? key + '|v' : key;
+  vivo = vivo || stops.some((s) => s.vivo);   // paradas puestas al día con las de TUSSAM: no valen las posiciones guardadas
+  const kc = vivo ? `${key}|v|${stops.map((s) => s.codigo).join(',')}` : key;
   if (cache.shapes.has(kc)) return cache.shapes.get(kc);
   let pts, idx;
   const r = window.BUSSEV_RECORRIDOS?.[key];
@@ -3325,6 +3326,15 @@ views.parada = (el, codigo) => {
       setHTML($('#p-sensor', el), window.sensorBus?.bannerHTML?.(codigo) || '');
       lineasAqui = nums.map((n) => lineaFor(n)?.numero || String(n));
       pintarFiltro();
+      // En segundo plano se piden a TUSSAM las paradas actuales de esas líneas; si algo cambia (desvíos), se pone al día
+      window.BusSevBackend?.refrescarLineasDeParada?.(codigo)?.then(() => api(`/paradas/${encodeURIComponent(codigo)}/lineas`)).then((n2) => {
+        if (dead || !Array.isArray(n2)) return;
+        const nuevas = [...n2].sort(ordenLineas).map((n) => lineaFor(n)?.numero || String(n));
+        if (nuevas.join(',') === lineasAqui.join(',')) return;
+        lineasAqui = nuevas;
+        setHTML($('#p-avisos', el), settings.avisosParada !== false ? (window.avisosTussam?.paradaBannerHTML?.(codigo, nuevas) || '') : '');
+        pintarFiltro();
+      }).catch(() => null);
     }).catch(() => null);
     // Si se acaban de ver los tiempos de esta parada (p. ej. vienes de Favoritas), se enseñan al momento
     // mientras llegan los nuevos, en vez de un «Cargando…».

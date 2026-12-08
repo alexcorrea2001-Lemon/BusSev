@@ -26,7 +26,7 @@ const fetchSim = async (url) => {
   return ok({ result: (s === 1 ? nuevas1 : guardadas(2)).map(nodo) });
 };
 const win = { BUSSEV_DATA: D, BUSSEV_TUSSAM: { clientId: 'a', clientSecret: 'b', user: 'u', pass: 'p' }, fetch: fetchSim, navigator: {} };
-const ls = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+const ls = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; }, key: (i) => Object.keys(store)[i] ?? null, get length() { return Object.keys(store).length; } };
 win.localStorage = ls; win.document = { addEventListener() {}, visibilityState: 'visible' };
 const ctx = { window: win, self: win, localStorage: ls, fetch: fetchSim, console, setTimeout, clearTimeout, URL, URLSearchParams, AbortController, Date, Math, JSON, Promise, document: win.document, navigator: {}, crypto: { randomUUID: () => 'u-u-i-d' } };
 vm.runInNewContext(leer('www/backend.js'), ctx);
@@ -40,6 +40,22 @@ assert.ok(r[1].some((p) => p.codigo === '778'), 'sale la parada nueva de Becerri
 assert.match(B.diagVivo, /nuevas: 76 .*778 .*831 .*782/, 'el diagnóstico dice cuáles son nuevas');
 assert.match(B.diagVivo, /ya no están: 1087, 77, 220, 1092/, 'y cuáles ya no están');
 assert.match(B.diagVivo, /sentido 2: TUSSAM \d+ paradas, guardadas \d+; iguales/, 'el sentido sin cambios dice "iguales"');
+
+// ---------- 1b) se aplica a TODA la app (líneas de cada parada, recorrido de la línea) ----------
+const lineasDe = async (cod) => (await B.get(`/paradas/${cod}/lineas`)).map(String);
+assert.ok((await lineasDe('778')).includes('10'), 'la parada nueva 778 ya lista la línea 10');
+assert.ok(!(await lineasDe('1087')).includes('10'), 'la parada 1087 (quitada por el desvío) ya no lista la línea 10');
+const ruta = await B.get('/lineas/10/paradas');
+assert.equal(ruta.filter((p) => p.sentido === 1).sort((a, b) => a.orden - b.orden).map((p) => p.codigo).join(','), nuevas1.join(','), 'el recorrido de la línea es el actual');
+assert.ok(ruta.filter((p) => p.sentido === 1).every((p) => p.vivo), 'marcadas como en vivo (para colocarlas sobre el trazado)');
+// al arrancar la app otra vez, lo pedido hace menos de 6 h se aplica sin hacer ninguna petición
+{
+  let llamadas = 0;
+  const w2 = { BUSSEV_DATA: D, BUSSEV_TUSSAM: win.BUSSEV_TUSSAM, fetch: async () => { llamadas++; throw new Error('sin red'); }, navigator: {}, localStorage: ls, document: win.document };
+  vm.runInNewContext(leer('www/backend.js'), { ...ctx, window: w2, self: w2, fetch: w2.fetch });
+  assert.ok((await w2.BusSevBackend.get('/paradas/778/lineas')).map(String).includes('10'), 'tras reiniciar sigue puesta al día');
+  assert.equal(llamadas, 0, 'sin peticiones al arrancar');
+}
 
 for (const m of ['caido', 'raro', 'otra']) {
   for (const k of Object.keys(store)) delete store[k];
@@ -65,6 +81,13 @@ const dv = dist(mk(nuevas1), true);
 assert.ok(Math.max(...dv) < 120, `con paradas en vivo todas quedan sobre el trazado (peor ${Math.round(Math.max(...dv))} m)`);
 const i778 = nuevas1.indexOf('778');
 assert.ok(dv[i778] < 60, `la parada nueva de Becerril queda sobre la línea (${Math.round(dv[i778])} m)`);
+// las paradas ya puestas al día en toda la app (marcadas "vivo") también se colocan bien sin que el mapa lo pida
+{
+  cx.cache.shapes.clear();
+  const sts = ruta.filter((p) => p.sentido === 1).sort((x, y) => x.orden - y.orden);
+  const dm = dist(sts, false);
+  assert.ok(Math.max(...dm) < 120, `paradas "vivo" sin pedirlo: sobre el trazado (peor ${Math.round(Math.max(...dm))} m)`);
+}
 // (las guardadas, pasadas como si fueran en vivo, también deben colocarse bien: no dependen de las posiciones guardadas)
 cx.cache.shapes.clear();
 const dg = dist(mk(guardadas(1)).filter((s) => s.latitud), true);

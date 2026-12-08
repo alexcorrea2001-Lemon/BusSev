@@ -36,6 +36,7 @@
     lineasEn.get(cod).add(lin);
   }
   const ordenLineas = new Map(D.lineas.map((l, i) => [l.numero, i]));
+  const recorridoBase = new Map(recorrido);   // lo que trae la app de fábrica (se compara siempre con esto)
 
   /* Cuando caducan los datos oficiales incluidos en la app (o falta una línea),
      se piden las paradas de la línea a TUSSAM en directo y se guardan 7 días. */
@@ -99,16 +100,12 @@
     return local || null;
   }
 
-  /* Paradas de la línea tal y como las da TUSSAM AHORA (desvíos, paradas nuevas). Solo para dibujar el mapa de una
-     línea. Devuelve { sentido: [paradas] } o null si no hay datos fiables (sin internet, respuesta rara o que no se
-     parece a la lista guardada): entonces la app se queda con la lista que lleva dentro. Se guarda 6 horas. */
-  async function recorridoVivo(numero) {
-    const live = await recorridoLive(numero, { fresco: true }).catch(() => null);
+  function validarVivo(numero, live) {
     if (!live || !live.length) return null;
     const por = {};
     for (const p of live) (por[p.sentido] ??= []).push(p);
     for (const k of Object.keys(por)) por[k].sort((x, y) => x.orden - y.orden);
-    const local0 = recorrido.get(numero) || [];
+    const local0 = recorridoBase.get(numero) || [];
     const nom = (c) => (paradaByCode.get(c)?.nombre || c);
     const resumen = Object.keys(por).map((s) => {
       const vivas = por[s].map((p) => p.codigo), guard = local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo);
@@ -122,14 +119,61 @@
       const g = local0.filter((p) => String(p.sentido) === String(s)).length;
       if (g >= 6 && por[s].length < g * 0.6) return null;
     }
-    const local = recorrido.get(numero);
-    if (local && local.length) {
-      const cods = new Set(local.map((p) => p.codigo));
+    if (local0.length) {
+      const cods = new Set(local0.map((p) => p.codigo));
       const comunes = live.filter((p) => cods.has(p.codigo)).length;
       if (comunes < live.length * 0.5) return null;   // no se parece a lo guardado: no nos fiamos
     }
     return por;
   }
+  /* Pone las paradas actuales de una línea en las listas que usa TODA la app (líneas de cada parada, sentidos, recorrido). */
+  function aplicarVivo(numero, por) {
+    for (const p of recorrido.get(numero) || []) {
+      lineasEn.get(p.codigo)?.delete(numero);
+      sentidosEn.delete(`${p.codigo}|${numero}`);
+    }
+    const lista = [];
+    for (const s of Object.keys(por)) {
+      for (const p of por[s]) {
+        if (!paradaByCode.has(p.codigo)) paradaByCode.set(p.codigo, p);
+        const base = paradaByCode.get(p.codigo);
+        const sentido = Number(s);
+        lista.push({ ...base, sentido, orden: p.orden, vivo: true });
+        const k = `${p.codigo}|${numero}`;
+        if (!sentidosEn.has(k)) sentidosEn.set(k, []);
+        if (!sentidosEn.get(k).includes(sentido)) sentidosEn.get(k).push(sentido);
+        if (!lineasEn.has(p.codigo)) lineasEn.set(p.codigo, new Set());
+        lineasEn.get(p.codigo).add(numero);
+      }
+    }
+    recorrido.set(numero, lista);
+  }
+  /* Paradas de la línea tal y como las da TUSSAM AHORA (desvíos, paradas nuevas). Devuelve { sentido: [paradas] } o
+     null si no hay datos fiables (sin internet, respuesta rara, recortada o que no se parece a lo guardado): entonces
+     la app se queda con la lista que lleva dentro. Si es fiable, además se aplica a toda la app. Se guarda 6 horas. */
+  async function recorridoVivo(numero) {
+    const live = await recorridoLive(numero, { fresco: true }).catch(() => null);
+    const por = validarVivo(numero, live);
+    if (por) aplicarVivo(numero, por);
+    return por;
+  }
+  /* Al abrir una parada: pone al día (de una en una, sin agobiar a TUSSAM) las líneas que pasan por ella. */
+  let refrescando = false;
+  async function refrescarLineasDeParada(codigo) {
+    if (refrescando) return;
+    refrescando = true;
+    try { for (const n of [...(lineasEn.get(codigo) || [])].slice(0, 6)) await recorridoVivo(n).catch(() => null); } finally { refrescando = false; }
+  }
+  // Al arrancar: lo que se pidió hace menos de 6 h ya se aplica, sin hacer ninguna petición
+  try {
+    for (let k = 0; k < localStorage.length; k++) {
+      const key = localStorage.key(k) || '';
+      if (!key.startsWith('bussev.live.recw.')) continue;
+      const n = key.slice('bussev.live.recw.'.length), c = leerCache('recw.' + n, 6 * 3600_000);
+      const por = c && validarVivo(n, c);
+      if (por) aplicarVivo(n, por);
+    }
+  } catch { /* sin almacenamiento */ }
 
   class HttpError extends Error { constructor(status, msg) { super(msg || `HTTP ${status}`); this.status = status; } }
 
@@ -201,6 +245,7 @@
     for (const l of r.lineasCoincidentes || []) {
       const label = String(l.labelLinea || '');
       const s = sentidosEn.get(`${codigo}|${label}`) || [];
+      if (label && lineaByNum.has(label) && !(lineasEn.get(codigo)?.has(label))) { if (!lineasEn.has(codigo)) lineasEn.set(codigo, new Set()); lineasEn.get(codigo).add(label); }
       for (const e of l.estimaciones || []) {
         if (e.segundos == null) continue;
         // -1800 = "más de 30 min" en la API de TUSSAM; otros negativos = sin dato
@@ -560,5 +605,5 @@
   const ultimo = (codigo) => { const v = leerUltimo(codigo); return v ? { ...v.data, stale: true, cached_at: new Date(v.at).toISOString() } : null; };
   // Pide el token OAuth por adelantado al arrancar, para que la primera consulta no espere a autenticarse
   const precalentar = () => { try { pedirToken().catch(() => {}); } catch { /* da igual */ } };
-  window.BusSevBackend = { get, recorridoVivo, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
+  window.BusSevBackend = { get, recorridoVivo, refrescarLineasDeParada, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
 })();
