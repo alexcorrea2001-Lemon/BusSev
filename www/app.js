@@ -22,12 +22,18 @@ const store = {
 };
 const DEFAULTS = {
   theme: 'dark', color: 'rojo', refresh: 30, liveLines: true, mapStyle: 'oscuro',
-  tematicaAuto: true, felicitaciones: true, datosInternet: true, tematica: 'normal', cieloSevilla: false, contarViajes: true, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
+  tematicaAuto: true, felicitaciones: true, datosInternet: true, tematica: 'normal', cieloSevilla: false, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
   voz: false, vozAuto: false, letraGrande: false, escalaTexto: 1.22, altoContraste: false, menosAnimaciones: false, vibrar: true, botonesGrandes: false,
   modoSencillo: false,
   revisarCada: 3, avisosTussam: 'mias', avisosSilencio: true, silencioDesde: '23:00', silencioHasta: '08:00', avisosResumen: true, avisosTarjetas: true, avisosParada: true, avisosLinea: true, saldoURL: '', tiemposServidor: false, fondo: '', vehiculosFiesta: false, avisarVersion: true,
 };
 const settings = { ...DEFAULTS, ...store.get('settings', {}) };
+/* Desde la 2.3.0 ya no existe el Pasaporte de Sevilla: se borran sus viajes, sellos y medallas guardados en el móvil,
+   y los ajustes que usaba. Se hace en cada arranque (cuesta nada) por si una copia de seguridad vieja los devuelve. */
+try {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('bussev.pasaporte')) localStorage.removeItem(k);
+  delete settings.contarViajes; delete settings.contarConAviso;
+} catch { /* sin almacenamiento */ }
 if (!['oscuro', 'claro', 'tema', 'satelite'].includes(settings.mapStyle)) settings.mapStyle = 'oscuro';
 if (settings.fondo === 'niebla') settings.fondo = 'azulejo';
 if (settings.fondo === 'cafe') settings.fondo = 'pizarra';   // el fondo «Café» ya no está: pasa al oscuro neutro
@@ -2501,7 +2507,6 @@ window.cargarMapa = cargarMapa; window.crearMapa = createMap; window.MarkerSetMa
 /* Consejos: como mucho uno al día en Favoritas, de lo que la app hace y quizá no sabes. «Entendido» y no vuelve. */
 const CONSEJOS = [
   ['sensor', '📳', 'Modo sensor', 'En una parada, toca un autobús y elige «Modo sensor»: te guardas el móvil y vibra cada minuto según se acerca.', ''],
-  ['pasaporte', '🛂', 'Tus viajes cuentan solos', 'Abre BusSev en la parada y súbete: el viaje cuenta para tu Pasaporte de Sevilla, con sellos y medallas.', 'pasaporte'],
   ['repetir', '🔁', 'Avisos que se repiten', 'Al poner un aviso de llegada, toca «Repetir este aviso»: cada día a la misma hora, sin tener que ponerlo.', ''],
   ['llegar', '⏰', 'Llegar antes de una hora', 'En «Cómo llegar» elige «Llegar antes de» y te digo a qué hora salir de casa (y te aviso).', 'ruta'],
   ['brillo', '✨', 'Brillo holográfico', 'Personaliza tu tarjeta con brillo de carta coleccionable, purpurina, o tócala para darle la vuelta.', 'tarjeta'],
@@ -2554,7 +2559,6 @@ views.favoritas = (el) => {
     }
     const avs = window.avisos ? avisos.list() : [];
     window.anio?.favoritas?.(list.map((f) => f.codigo));
-    window.pasaporte?.auto?.quizas?.(list.map((f) => f.codigo));
     const tarjetaDe = (f) => {
         const p = cache.paradaByCode.get(f.codigo) || { codigo: f.codigo, nombre: f.nombre };
         const r = results?.get(f.codigo);
@@ -3243,7 +3247,6 @@ const lineasParada = {
   },
 };
 views.parada = (el, codigo) => {
-  setTimeout(() => window.pasaporte?.auto?.quizas?.([codigo]), 700);
   let stop = null, bm = null, markers = null, info = null, dead = false, first = true, ultimo = null, lineasAqui = [], completo = false, reintento = 0;
   /* Mapa a pantalla completa (el botón Atrás también lo cierra) */
   function pantallaCompleta(on) {
@@ -3620,7 +3623,7 @@ const iconoAppSVG = (k) => (k === 'Estaciones'
 const AJ_IC = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const AJ_CATS = [
   { id: 'apariencia', grupo: 'Personalizar', nombre: 'Apariencia', pista: 'Tema, color, fondo, icono, fiestas y cielo', ic: AJ_IC('<path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4Z"/><path d="M8 17c-1.5 0-3 1-3 3 0 .6-.5 1-1 1 2 1.5 6 1 6-2.5"/>') },
-  { id: 'favoritas', grupo: 'Personalizar', nombre: 'Favoritas y Pasaporte', pista: 'Consejos, la más cercana arriba y contar viajes', ic: AJ_IC('<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>') },
+  { id: 'favoritas', grupo: 'Personalizar', nombre: 'Favoritas', pista: 'Consejos, la más cercana arriba y lo que tardas andando', ic: AJ_IC('<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>') },
   { id: 'mapa', grupo: 'Personalizar', nombre: 'Mapa', pista: 'Estilo, paradas, recorridos, Metro, Cercanías y Sevici', ic: AJ_IC('<path d="m3 6 6-2.5 6 2.5 6-2.5v14.5L15 20.5 9 18l-6 2.5Z M9 3.5V18M15 6v14.5"/>') },
   { id: 'avisos', grupo: 'Funcionamiento', nombre: 'Tiempos y avisos', pista: 'Actualizar, batería, datos, sonido y avisos de TUSSAM', ic: AJ_IC('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>') },
   { id: 'accesibilidad', grupo: 'Funcionamiento', nombre: 'Accesibilidad', pista: 'Voz, tamaño del texto, contraste y vibración', ic: AJ_IC('<circle cx="12" cy="4.5" r="1.8"/><path d="M5 8.5l7 1.5 7-1.5M12 10v4.5l-3 6M12 14.5l3 6"/>') },
@@ -3649,7 +3652,6 @@ const AJ_ICONOS = {
   'Color de fondo': '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 15l6-6 12 12"/>',
   'Icono de la app': '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   'Favoritas': '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z"/>',
-  'Pasaporte de Sevilla': '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 17h6"/>',
   'Actualizar los tiempos': '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>',
   'Ahorro de batería': '<rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 11v2M7 10v4"/>',
   'Ahorro de datos': '<path d="M8 20V8M4 12l4-4 4 4M16 4v12M12 12l4 4 4-4"/>',
@@ -3681,8 +3683,6 @@ const AJ_CORTO = {
   'Consejos': 'Como mucho, un truco de la app al día en Favoritas.',
   'La más cercana, arriba': 'Tus favoritas se ordenan solas según dónde estés.',
   'Lo que tardas andando': 'Los minutos andando hasta cada favorita.',
-  'Contar mis viajes': 'Si abres una parada estando en ella, tu viaje cuenta.',
-  'Contar también con el aviso de llegada': 'Cuenta el viaje aunque no abras la app.',
   'Actualizar los tiempos': 'Menos a menudo gasta menos batería y datos.',
   'Ahorro de batería': 'Se pone solo cuando le queda poca batería al móvil.',
   'Ahorro de datos': 'Sigue al «Ahorro de datos» de Android.',
@@ -3782,8 +3782,7 @@ views.ajustes = (el, cat) => {
       ${isNative() && window.Capacitor?.isPluginAvailable?.('BusSevApariencia') ? `<div class="set-group"><h3>Icono de la app</h3>
         <div class="iconos-app">${ICONOS_APP.map(([k, n]) => `<button type="button" class="icono-app" data-icono="${k}" aria-pressed="${iconoActual === k}">${iconoAppSVG(k)}<small>${n}</small><span class="sel-ok" aria-hidden="true"></span></button>`).join('')}</div>
         <p>Ojo: al cambiarlo, Android quita BusSev de la pantalla de inicio y hay que volver a ponerlo (la app sigue en el cajón de aplicaciones). Es cosa de Android y no se puede evitar.</p></div>` : ''}`,
-      favoritas: () => `<div class="set-group"><h3>Favoritas</h3>${sw('consejos', settings.consejos !== false, 'Consejos', 'De vez en cuando (como mucho uno al día) una tarjetita en Favoritas con algo que la app hace y quizá no sabes.')}${sw('favsAndar', settings.favsAndar !== false, 'Lo que tardas andando', 'En cada favorita, los minutos andando hasta ella (o «Estás aquí»). Usa la última ubicación del móvil, sin preguntar, y no sale de tu móvil.')}${sw('favsCerca', settings.favsCerca === true, 'La más cercana, arriba', 'Tus favoritas se ordenan solas según dónde estés: en casa sale primero «Casa» y en el trabajo, «Trabajo». Si una está en un grupo, sube el grupo entero. Usa la última ubicación del móvil, sin preguntar; si no la hay, se queda tu orden.')}</div>
-      <div class="set-group"><h3>Pasaporte de Sevilla</h3>${sw('contarViajes', settings.contarViajes !== false, 'Contar mis viajes', 'Al abrir una parada estando en ella (o yendo hacia ella), BusSev sigue tu viaje unos minutos con la ubicación: la notificación te enseña cuánto le falta a tu bus y si llegas andando, y si te subes, el viaje cuenta para el Pasaporte. Solo usa el permiso de ubicación «mientras usas la app» y todo se queda en tu móvil.')}${settings.contarViajes !== false && plugin('BusSevViaje') ? `${sw('contarConAviso', settings.contarConAviso === true, 'Contar también con el aviso de llegada', 'Cuando falten pocos minutos para el autobús de tu aviso, BusSev empieza a seguir el viaje aunque no abras la app: si te subes, cuenta. Si estás lejos de la parada, se para solo en un minuto. Necesita la ubicación «Permitir todo el tiempo».')}<div id="perm-siempre"></div>` : ''}</div>`,
+      favoritas: () => `<div class="set-group"><h3>Favoritas</h3>${sw('consejos', settings.consejos !== false, 'Consejos', 'De vez en cuando (como mucho uno al día) una tarjetita en Favoritas con algo que la app hace y quizá no sabes.')}${sw('favsAndar', settings.favsAndar !== false, 'Lo que tardas andando', 'En cada favorita, los minutos andando hasta ella (o «Estás aquí»). Usa la última ubicación del móvil, sin preguntar, y no sale de tu móvil.')}${sw('favsCerca', settings.favsCerca === true, 'La más cercana, arriba', 'Tus favoritas se ordenan solas según dónde estés: en casa sale primero «Casa» y en el trabajo, «Trabajo». Si una está en un grupo, sube el grupo entero. Usa la última ubicación del móvil, sin preguntar; si no la hay, se queda tu orden.')}</div>`,
       mapa: () => mapaAjustesHTML(),
       avisos: () => `<div class="set-group"><h3>Actualizar los tiempos</h3>${segBtns('refresh', [[30, 'Cada 30 s'], [60, 'Cada minuto'], [0, 'Al pulsar ⟳']], settings.refresh)}
         <p>Cuanto menos a menudo, menos batería y datos. Con la app en segundo plano nunca se actualiza, y si la dejas abierta sin tocarla va más despacio (cada 2 min, y pasado un cuarto de hora cada 5): en cuanto la tocas, se actualiza al momento.</p></div>
@@ -3853,8 +3852,8 @@ views.ajustes = (el, cat) => {
           <li><b>GitHub</b>: para buscar e instalar las versiones nuevas y para bajar los horarios, paradas y recorridos nuevos. No se envía nada tuyo.</li>
           <li>Tu propio servidor del saldo, solo si lo configuras.</li>
         </ul>
-        <p>No tiene anuncios ni seguimiento, y no envía a nadie tu ubicación ni tus viajes. Tus favoritas, tarjetas, viajes y medallas se guardan solo en este móvil (y en la copia de seguridad si la haces).</p>
-        <p>Permisos: internet; ubicación (opcional, solo mientras usas la app; «todo el tiempo» solo si activas «Contar también con el aviso de llegada» en el Pasaporte, y solo en los minutos antes de tu aviso); NFC (solo con la pestaña Tarjeta abierta); notificaciones (solo si activas algún aviso); alarmas exactas (para que los avisos suenen a su hora) e instalar apps (solo para actualizar BusSev).</p></div>
+        <p>No tiene anuncios ni seguimiento, y no envía a nadie tu ubicación. Tus favoritas, tarjetas y ajustes se guardan solo en este móvil (y en la copia de seguridad si la haces).</p>
+        <p>Permisos: internet; ubicación (opcional, solo mientras usas la app); NFC (solo con la pestaña Tarjeta abierta); notificaciones (solo si activas algún aviso); alarmas exactas (para que los avisos suenen a su hora) e instalar apps (solo para actualizar BusSev).</p></div>
       <div class="set-group"><h3>Datos de líneas y paradas</h3><p>Datos oficiales de TUSSAM ${dc ? `válidos hasta el ${dc.toLocaleDateString('es-ES')}` : ''}. ${window.BusSevBackend?.caducados?.() ? 'Ya han caducado: la app pide los recorridos a TUSSAM en directo.' : 'Cuando caduquen, la app pedirá los recorridos a TUSSAM en directo.'} Recorridos por calle: ${Object.keys(window.BUSSEV_RECORRIDOS || {}).length ? 'sí' : 'en línea recta'}. Mapas: © OpenStreetMap, OpenFreeMap, OpenMapTiles.</p>
         <p class="help">Paradas en vivo (mapa de una línea): ${esc(window.BusSevBackend?.diagVivo || 'aún no se ha consultado ninguna línea.')}</p>
         <p>BusSev es una app personal, sin relación con TUSSAM.</p></div>`,
@@ -3911,23 +3910,10 @@ views.ajustes = (el, cat) => {
       render();
     }; });
     el.querySelectorAll('[data-rep-quitar]').forEach((b) => { b.onclick = async () => { await window.repetidos.quitar(Number(b.dataset.repQuitar)); toast('Aviso quitado'); render(); }; });
-    // «Contar también con el aviso»: si falta la ubicación «todo el tiempo», se dice y se ofrece pedirla
-    const ps = $('#perm-siempre', el);
-    if (ps && settings.contarConAviso === true) native('BusSevViaje', 'permisoSiempre').then((r) => {
-      if (r?.siempre || !ps.isConnected) return;
-      ps.innerHTML = `<div class="alert" style="margin:8px 0 0">Falta la ubicación «Permitir todo el tiempo»: sin ella, el viaje solo cuenta si abres la parada en BusSev estando en ella. <button type="button" class="btn" id="pedir-siempre" style="margin-top:8px">Permitir todo el tiempo</button></div>`;
-      $('#pedir-siempre', ps).onclick = () => native('BusSevViaje', 'pedirPermisoSiempre').catch(() => toast('Ábrelo en Ajustes del móvil → Aplicaciones → BusSev → Permisos → Ubicación.'));
-    }).catch(() => {});
     el.querySelectorAll('[data-sw]').forEach((b) => { b.onchange = () => {
       settings[b.dataset.sw] = b.checked;
       // Modo sencillo enciende «Reducir animaciones»; al quitarlo, se apaga.
       if (b.dataset.sw === 'modoSencillo') settings.menosAnimaciones = b.checked;
-      if (b.dataset.sw === 'contarViajes' && !b.checked) window.pasaporte?.auto?.parar?.();
-      if (b.dataset.sw === 'contarConAviso') {
-        // Los avisos que se repiten se vuelven a mandar a Android (con o sin los datos del viaje)
-        for (const r of window.repetidos?.list?.() || []) window.repetidos.poner(r).catch(() => {});
-        if (b.checked) native('BusSevViaje', 'permisoSiempre').then((r) => { if (!r?.siempre) native('BusSevViaje', 'pedirPermisoSiempre').catch(() => {}); }).catch(() => {});
-      }
       saveSettings(); applyTheme(); render(); aplicarCapasMapa(mapState.bm);
     }; });
     el.querySelectorAll('[data-tem]').forEach((b) => { b.onclick = () => { pruebaDia = null; settings.tematicaAuto = false; settings.tematica = b.dataset.tem; saveSettings(); applyTheme(); render(); }; });
@@ -4080,10 +4066,10 @@ function filaSitio(x) {
   const i = sitiosEnPantalla.push(x) - 1;
   return `<button class="row sitio-row" type="button" data-sitio="${i}"><span class="sitio-ico" aria-hidden="true">${x.local ? '🏛️' : '📍'}</span><div class="row-main"><b>${esc(x.nombre)}</b><span>${esc(x.detalle || 'Sevilla')}</span></div>${ICON.chev}</button>`;
 }
-/* Sitios del Pasaporte (Giralda, Plaza de España, aeropuerto…): salen al momento, sin conexión */
+/* Sitios conocidos (Giralda, Plaza de España, aeropuerto…): salen al momento, sin conexión */
 function sitiosConocidos(nq) {
   if (nq.length < 3) return [];
-  return (window.pasaporte?.LUGARES || []).filter((l) => norm(l[1]).includes(nq) || norm(l[1]).split(/\s+/).some((w) => w.length >= 4 && casiIgual(nq, w, nq.length >= 9 ? 2 : 1)))
+  return (window.LUGARES_SEVILLA || []).filter((l) => norm(l[1]).includes(nq) || norm(l[1]).split(/\s+/).some((w) => w.length >= 4 && casiIgual(nq, w, nq.length >= 9 ? 2 : 1)))
     .slice(0, 3).map((l) => ({ nombre: l[1], detalle: 'Sitio de Sevilla', pos: [l[2], l[3]], local: true }));
 }
 /* Ficha de un sitio: las paradas más cercanas y «Cómo llegar aquí» */
@@ -4141,7 +4127,7 @@ async function runSearch() {
       // También por el nombre que le diste a tu favorita («Casa», «Trabajo»), y esas primero
       stops = paradas.filter((p) => { const h = textoBusqueda(p), al = norm(favs.get(p.codigo)?.alias || ''); return words.every((w) => h.includes(w) || al.includes(w)); })
         .sort((a, b) => Number(!!favs.get(b.codigo)) - Number(!!favs.get(a.codigo)));
-      if (!stops.length && !(window.pasaporte?.LUGARES || []).some((l) => norm(l[1]).includes(nq))) { stops = paradasConErratas(paradas, words); erratas = stops.length > 0; }
+      if (!stops.length && !(window.LUGARES_SEVILLA || []).some((l) => norm(l[1]).includes(nq))) { stops = paradasConErratas(paradas, words); erratas = stops.length > 0; }
     }
     const lines = lineas.filter((l) => norm(l.numero) === nq || norm(l.numero).startsWith(nq) || (!isNum && norm(l.nombre).includes(nq)));
     sitiosEnPantalla = [];
@@ -4220,7 +4206,7 @@ document.addEventListener('click', (e) => {
   if (h) h.style.viewTransitionName = 'vt-parada';
 }, true);
 function mostrar(name, arg) {
-  // Al arrancar en #pasaporte o #tuano (desde una notificación) su archivo aún no ha cargado: se espera un momento
+  // Al arrancar en #tuano (desde una notificación) su archivo aún no ha cargado: se espera un momento
   if (typeof views[name] !== 'function') { setTimeout(route, 0); return; }
   active.cleanup?.();
   const el = $(`#view-${name}`);
@@ -4293,7 +4279,6 @@ function route() {
   if (h === 'ruta') return show('ruta');
   if (h === 'avisos') return show('avisos');
   if (h === 'viaje') return show('viaje');
-  if (h === 'pasaporte') return show('pasaporte');
   if (h === 'tuano') return show('tuano');
   if (h === 'tarifas') return show('tarifas');
   if (TABS.includes(h)) return show(h);

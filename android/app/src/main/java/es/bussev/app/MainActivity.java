@@ -12,7 +12,7 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
-    private String pendingParada = null, pendingSubido = null;
+    private String pendingParada = null;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -78,17 +78,12 @@ public class MainActivity extends BridgeActivity {
 
     private void handleIntent(Intent intent) {
         if (intent == null) return;
-        if ("pasaporte".equals(intent.getStringExtra("bussev_abrir"))) { pendingParada = "P"; return; }   // notificación de un logro
-        if ("tarjeta".equals(intent.getStringExtra("bussev_abrir"))) { pendingParada = "T"; pendingSubido = null; return; }   // widget de saldo
+        if ("tarjeta".equals(intent.getStringExtra("bussev_abrir"))) { pendingParada = "T"; return; }   // widget de saldo
         String cod = intent.getStringExtra("bussev_parada");
         if (cod != null) {
             cod = cod.replaceAll("[^0-9]", "");
             if (!cod.isEmpty()) pendingParada = cod;
         }
-        // «Me he subido» desde el aviso de llegada o el modo sensor
-        String sub = intent.getStringExtra("bussev_subido");
-        pendingSubido = sub != null && pendingParada != null && !"P".equals(pendingParada) ? sub.replaceAll("[^A-Za-z0-9]", "") : null;
-        if (pendingSubido != null && pendingSubido.isEmpty()) pendingSubido = null;
         int cancelar = intent.getIntExtra("bussev_cancelar", 0);
         if (cancelar != 0) {
             android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -105,16 +100,14 @@ public class MainActivity extends BridgeActivity {
         if (pendingParada == null || getBridge() == null) return;
         final WebView wv = getBridge().getWebView();
         if (wv == null) return;
-        final String cod = pendingParada, sub = pendingSubido;
+        final String cod = pendingParada;
         wv.evaluateJavascript(
-            "P".equals(cod) ? "(window.busSevAbrirParada?(location.hash='pasaporte',true):false)"
-                : "T".equals(cod) ? "(window.busSevAbrirParada?(location.hash='tarjeta',true):false)"
-                : sub != null ? "(window.busSevSubido?(window.busSevSubido('" + cod + "','" + sub + "'),true):false)"
+            "T".equals(cod) ? "(window.busSevAbrirParada?(location.hash='tarjeta',true):false)"
                 : "(window.busSevAbrirParada?(window.busSevAbrirParada('" + cod + "'),true):false)",
             new ValueCallback<String>() {
                 public void onReceiveValue(String value) {
                     if ("true".equals(value)) {
-                        pendingParada = null; pendingSubido = null;
+                        pendingParada = null;
                     } else if (intentos > 0) {
                         wv.postDelayed(new Runnable() { public void run() { entregarParada(intentos - 1); } }, 350);
                     }

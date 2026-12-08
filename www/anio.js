@@ -1,9 +1,8 @@
 /* BusSev — «Tu año en BusSev»: tu resumen del año en historias a pantalla completa, para ver y compartir.
  *
  * Desde esta versión la app apunta (solo en el móvil, en localStorage 'anio') qué paradas y líneas miras,
- * los avisos que pones, cuándo la usas y los saldos que consultas. Con eso y con los viajes verificados del
- * Pasaporte se monta el resumen. Se anuncia del 1 de diciembre al 15 de enero; el resto del año se puede ver
- * «hasta ahora» desde el Pasaporte. Nada sale del móvil salvo la imagen que tú decidas compartir.
+ * los avisos que pones, cuándo la usas y los saldos que consultas. Con eso se monta el resumen. Se anuncia del
+ * 1 de diciembre al 15 de enero. Nada sale del móvil salvo la imagen que tú decidas compartir.
  */
 'use strict';
 (() => {
@@ -82,14 +81,10 @@ const anio = {
   /* ---------- Los datos del resumen ---------- */
   datos(y = this.anioResumen()) {
     const a = (store.get('anio', null) || {})[String(y)] || vacio();
-    const ps = window.pasaporte?.estado?.() || { viajes: [], logros: {} };
-    const enAnio = (t) => new Date(t).getFullYear() === y;
-    const viajes = ps.viajes.filter((v) => v.verificado && enAnio(v.inicio));
     const nombreParada = (c) => favs.list().find((f) => String(f.codigo) === c)?.alias
       || D().paradas.find((p) => p.codigo === c)?.nombre || `Parada ${c}`;
-    // Paradas y líneas: lo que miras + los viajes verificados (cada viaje pesa como 3 consultas)
+    // Paradas y líneas: las que miras
     const paradas = { ...a.paradas }, lineas = { ...a.lineas };
-    for (const v of viajes) { if (v.desde) sumar(paradas, String(v.desde), 3); sumar(lineas, String(v.linea), 3); }
     const top = (o) => Object.entries(o).sort((p, q) => q[1] - p[1]);
     const topParadas = top(paradas).slice(0, 3).map(([c, n]) => ({ codigo: c, nombre: nombreParada(c), n }));
     const topLineas = top(lineas).slice(0, 3).map(([l, n]) => {
@@ -99,22 +94,15 @@ const anio = {
     });
     const porMes = Array(12).fill(0);
     for (const [k, n] of Object.entries(a.dias)) porMes[Number(k.slice(0, 2)) - 1] += n;
-    for (const v of viajes) porMes[new Date(v.inicio).getMonth()]++;
-    const diasUsados = new Set([...Object.keys(a.dias), ...viajes.map((v) => diaClave(v.inicio))]).size;
+    const diasUsados = new Set(Object.keys(a.dias)).size;
     const horas = a.horas.slice();
-    for (const v of viajes) horas[new Date(v.inicio).getHours()]++;
     const totalHoras = horas.reduce((s, n) => s + n, 0);
     const horaPunta = totalHoras ? horas.indexOf(Math.max(...horas)) : null;
     const franja = (de, a2) => horas.reduce((s, n, h) => s + ((de < a2 ? h >= de && h < a2 : h >= de || h < a2) ? n : 0), 0) / (totalHoras || 1);
-    const km = viajes.reduce((s, v) => s + (Number(v.km) || 0), 0);
-    const logros = Object.entries(ps.logros || {}).filter(([, t]) => enAnio(t)).sort((p, q) => p[1] - q[1]).map(([k]) => k);
     const d = {
       y, desde: a.desde, diasUsados, porMes, mesTop: porMes.some(Boolean) ? porMes.indexOf(Math.max(...porMes)) : null,
       topParadas, topLineas, horas, horaPunta, totalHoras,
       manana: franja(6, 12), tarde: franja(12, 20), noche: franja(20, 6), madrugada: franja(0, 6), temprano: franja(6, 9),
-      viajes: viajes.length, km, lineasViaje: new Set(viajes.map((v) => v.linea)).size,
-      largo: viajes.reduce((m, v) => (!m || (v.paradas || 0) > (m.paradas || 0) ? v : m), null),
-      logros, sellos: logros.filter((k) => k.startsWith('s:')).length, medallas: logros.filter((k) => k.startsWith('m:')).length,
       avisos: a.avisos, sensor: a.sensor, bajadas: a.bajadas, rutas: a.rutas, tarjeta: a.tarjeta, gasto: a.gasto,
       lineasDistintas: Object.keys(lineas).length,
     };
@@ -130,7 +118,6 @@ const PERFILES = {
   explorador: ['Explorador', 'Ni una línea se te resiste. Sevilla, para ti, no tiene esquinas.', 'mapa', '#2f7a4a'],
   previsor: ['Previsor', 'Tú no corres detrás del autobús: el autobús te avisa a ti.', 'reloj', '#b3262f'],
   fiel: ['De costumbres fijas', 'Tu parada y tú: una relación más estable que muchas.', 'corazon', '#7a1d34'],
-  viajero: ['Trotamundos urbano', 'Has subido a más autobuses que muchos conductores. Casi.', 'ruta', '#4b3b8f'],
   sevillano: ['Sevillano de toda la vida', 'Miras el bus, llegas a tu hora y a disfrutar de Sevilla.', 'torre', '#7a1d34'],
 };
 function perfil(d) {
@@ -138,35 +125,17 @@ function perfil(d) {
   const puntos = {
     buho: d.totalHoras >= 10 ? (d.noche + d.madrugada) / 0.3 : 0,
     madrugador: d.totalHoras >= 10 ? d.temprano / 0.35 : 0,
-    explorador: Math.max(d.lineasDistintas / 12, d.sellos / 5),
+    explorador: d.lineasDistintas / 12,
     previsor: (d.avisos + d.sensor + d.bajadas) / 12,
     fiel: totalP >= 15 && d.topParadas[0] ? (d.topParadas[0].n / totalP) / 0.6 : 0,
-    viajero: d.viajes / 30,
   };
   const [id, p] = Object.entries(puntos).sort((x, y) => y[1] - x[1])[0];
   const k = p >= 1 ? id : 'sevillano';
   return { id: k, nombre: PERFILES[k][0], frase: PERFILES[k][1], picto: PERFILES[k][2], color: PERFILES[k][3] };
 }
 
-/* Una vuelta a la C1, para comparar kilómetros con algo sevillano */
-let kmC1 = null;
-function vueltaC1() {
-  if (kmC1 != null) return kmC1;
-  try {
-    const pos = new Map(D().paradas.map((p) => [p.codigo, p]));
-    const ruta = D().recorridos.filter((r) => r[1] === 'C1' && r[2] === 1).sort((a, b) => a[3] - b[3]).map((r) => pos.get(r[0])).filter(Boolean);
-    let m = 0;
-    for (let i = 1; i < ruta.length; i++) {
-      const a = ruta[i - 1], b = ruta[i], r = Math.PI / 180;
-      m += Math.hypot((b.longitud - a.longitud) * r * Math.cos(((a.latitud + b.latitud) / 2) * r), (b.latitud - a.latitud) * r) * 6371;
-    }
-    kmC1 = m > 3 ? m * 1.15 : 0;   // las calles no van en línea recta entre paradas
-  } catch { kmC1 = 0; }
-  return kmC1;
-}
-
 /* ---------- Dibujos ---------- */
-const pic = (k, c, w) => window.pasaporte?.pic?.(k, c, w) || '';
+const pic = (k, c, w) => window.pictoSVG?.(k, c, w) || '';
 const ico = (k, c, w) => `<svg viewBox="0 0 24 24" aria-hidden="true">${pic(k, c, w)}</svg>`;
 const textoCorto = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 const partir = (s, n) => {   // en líneas de como mucho n letras
@@ -191,8 +160,7 @@ function tarjetaSVG(d) {
     const nl = textoCorto(L.nombre || '', 30);
     fila('MI LÍNEA DEL AÑO', (y0) => `<rect x="96" y="${y0 + 22}" width="${Math.max(140, 60 + String(L.linea).length * 40)}" height="96" rx="22" fill="${L.color}"/><text x="${96 + Math.max(140, 60 + String(L.linea).length * 40) / 2}" y="${y0 + 92}" text-anchor="middle" font-size="62" font-weight="900" fill="#fff">${esc(L.linea)}</text>${nl ? `<text x="${96 + Math.max(140, 60 + String(L.linea).length * 40) + 30}" y="${y0 + 84}" font-size="36" font-weight="600" fill="${CR}" fill-opacity=".85">${esc(nl)}</text>` : ''}`, 190);
   }
-  const cifras = [[fmtN(d.diasUsados), 'días con BusSev'], [fmtN(d.viajes), d.viajes === 1 ? 'viaje verificado' : 'viajes verificados'], [d.km >= 1 ? fmtN(d.km) : '0', 'km en bus']];
-  if (d.logros.length) cifras[2] = [fmtN(d.logros.length), 'sellos y medallas'];
+  const cifras = [[fmtN(d.diasUsados), 'días con BusSev'], [fmtN(d.lineasDistintas), d.lineasDistintas === 1 ? 'línea distinta' : 'líneas distintas'], [fmtN(d.avisos + d.sensor + d.bajadas), 'avisos']];
   filas.push(cifras.map(([n, t], i) => `<g transform="translate(${96 + i * 300} ${y})"><text y="70" font-size="84" font-weight="900" fill="${CR}">${n}</text><text y="118" font-size="28" font-weight="600" fill="${OR}">${esc(t)}</text></g>`).join(''));
   y += 200;
   filas.push(`<g transform="translate(96 ${y})"><rect width="888" height="230" rx="40" fill="#000" fill-opacity=".22" stroke="${OR}" stroke-opacity=".5" stroke-width="2"/>
@@ -284,27 +252,6 @@ function historias(d) {
       <div class="wr-horas-eje ${IN(2)}"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
       <p class="wr-p ${IN(3)}">${frase}</p>` });
   }
-  if (d.viajes) {
-    const c1 = vueltaC1();
-    S.push({ id: 'viajes', fondo: 'wr-f-verde', html: `
-      <p class="wr-k ${IN(0)}">Viajes verificados</p>
-      <p class="wr-gigante ${IN(1)}">${bonito(d.viajes)}</p>
-      <p class="wr-t ${IN(2)}">${d.viajes === 1 ? 'viaje' : 'viajes'} en ${d.lineasViaje} ${d.lineasViaje === 1 ? 'línea' : 'líneas'}</p>
-      ${d.km >= 1 ? `<div class="wr-cajas ${IN(3)}">
-        <div><b>${bonito(d.km)}</b><span>km en autobús</span></div>
-        ${c1 && d.km >= c1 / 2 ? `<div><b>${bonito(d.km / c1, 1)}</b><span>vueltas a la C1</span></div>` : ''}
-        <div><b>${bonito(d.km * 0.1)}</b><span>kg de CO₂ que no echó un coche (aprox.)</span></div></div>` : ''}
-      ${d.largo && d.largo.paradas >= 8 ? `<p class="wr-p ${IN(4)}">Tu viaje más largo: ${d.largo.paradas} paradas en la ${esc(d.largo.linea)}.</p>` : ''}` });
-  }
-  if (d.logros.length) {
-    const sl = d.logros.filter((k) => k.startsWith('s:')).slice(-3).reverse(), md = d.logros.filter((k) => k.startsWith('m:')).reverse();
-    const arte = [...sl, ...md].slice(0, 6).map((k, i) => `<div class="wr-sello" style="--d:${0.5 + i * 0.22}s">${window.pasaporte.arte(k, { papel: true })}</div>`).join('');
-    S.push({ id: 'pasaporte', fondo: 'wr-f-papel', html: `
-      <p class="wr-k ${IN(0)}">Tu Pasaporte de Sevilla</p>
-      <div class="wr-sellos">${arte}</div>
-      <p class="wr-t ${IN(3)}">${d.sellos} ${d.sellos === 1 ? 'sello' : 'sellos'} y ${d.medallas} ${d.medallas === 1 ? 'medalla' : 'medallas'}</p>
-      <p class="wr-p ${IN(4)}">Lo último: <b>${esc(window.pasaporte.nombre(d.logros.at(-1)))}</b>.</p>` });
-  }
   const totalAvisos = d.avisos + d.sensor + d.bajadas;
   if (totalAvisos) {
     S.push({ id: 'avisos', fondo: 'wr-f-rojo', html: `
@@ -327,7 +274,7 @@ function historias(d) {
     S.push({ id: 'pronto', fondo: 'wr-f-azulejo', html: `
       <p class="wr-k ${IN(0)}">Esto acaba de empezar</p>
       <h2 class="wr-t ${IN(1)}">Todavía hay poco que contar</h2>
-      <p class="wr-p ${IN(2)}">BusSev va apuntando en tu móvil las paradas y líneas que miras, tus avisos y tus viajes verificados. Cuanto más la uses, mejor saldrá tu resumen.</p>` });
+      <p class="wr-p ${IN(2)}">BusSev va apuntando en tu móvil las paradas y líneas que miras, y tus avisos. Cuanto más la uses, mejor saldrá tu resumen.</p>` });
   }
   const f = d.perfil;
   S.push({ id: 'perfil', fondo: 'wr-f-perfil', estilo: `--pc:${f.color}`, html: `
@@ -433,13 +380,6 @@ anio.bannerHTML = function bannerHTML({ mini = false } = {}) {
   return `<a class="wr-banner${visto ? ' visto' : ''}" href="#tuano">
     <span class="wr-banner-n">${y}</span>
     <span class="wr-banner-tx"><b>${visto ? 'Vuelve a ver tu año' : '✨ Ya está aquí tu año'}</b><small>${visto ? 'Y compártelo cuando quieras' : 'Tus paradas, tus líneas y qué viajero eres'}</small></span>${ICON.chev}</a>`;
-};
-/* En el Pasaporte, encima de los sellos: una tarjeta que se ve que se toca. Solo del 1 de diciembre al 15 de enero
-   (como el aviso de Favoritas); el resto del año no sale. */
-anio.entradaHTML = function entradaHTML() {
-  if (!this.temporada()) return '';
-  const y = this.anioResumen();
-  return `<a class="wr-ent" href="#tuano"><span class="wr-t-n">${y}</span><span class="wr-t-tx"><b>Tu año en BusSev</b><small>Tus paradas, tus líneas y qué viajero eres</small></span>${ICON.chev}</a>`;
 };
 window.addEventListener('hashchange', () => { if (location.hash === '#tuano') store.set('anioVisto', anio.anioResumen()); });
 

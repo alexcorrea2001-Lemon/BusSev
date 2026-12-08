@@ -240,12 +240,6 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
-        <!-- Viajes automáticos del Pasaporte y «¿Llego o no llego?» (GPS solo mientras esperas o vas en el bus) -->
-        <service
-            android:name=".ViajeAutoService"
-            android:exported="false"
-            android:foregroundServiceType="location" />
-
         <!-- Aviso de llegada: en sus últimos minutos va en primer plano (pantalla apagada e isla dinámica) -->
         <service
             android:name=".AvisoService"
@@ -273,8 +267,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <!-- Solo si lo activas en Ajustes → Pasaporte: seguir el viaje del aviso de llegada sin abrir la app -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-permission android:name="android.permission.NFC" />
     <uses-feature android:name="android.hardware.nfc" android:required="false" />

@@ -715,8 +715,7 @@ views.tarjeta = (el) => {
         ${cards.length > 1 ? `<div class="t-puntos" aria-hidden="true">${cards.map((_, i) => `<i class="${i === activa ? 'on' : ''}"></i>`).join('')}</div>` : ''}
         <div id="t-resumen">${resumenHTML(cards[activa])}</div>`
       : `<div class="empty" style="padding:16px">${ICON.nfc}<h2>Añade tu tarjeta</h2><p>${tarjeta.nfc() ? 'Acércala al móvil o escribe su número.' : 'Escribe el número que tiene detrás.'}</p></div>`}
-      <div class="t-acciones">${acc('t-add', mas, 'Añadir')}${acc('', euro, 'Tarifas', '#tarifas')}${cards.length ? acc('t-act', ICON.actualizar, 'Actualizar') : ''}</div>
-      ${window.pasaporte?.entradaHTML?.() || ''}`;
+      <div class="t-acciones">${acc('t-add', mas, 'Añadir')}${acc('', euro, 'Tarifas', '#tarifas')}${cards.length ? acc('t-act', ICON.actualizar, 'Actualizar') : ''}</div>`;
   }
   function pintar() {
     if (dead) return;

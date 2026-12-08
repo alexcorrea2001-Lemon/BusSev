@@ -296,8 +296,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
                     if (seg != null && ult >= 0 && ult <= 90 && seg >= 240) { quitarCuenta(c, x.optInt("id")); continue; }   // pasó: sale el siguiente
                     if (seg != null) { x.put("llega", ahora + seg * 1000L); x.put("segUlt", seg); }
                     if (ahora > x.optLong("hasta", 0) || ahora > x.optLong("llega", ahora) + 2 * MIN) { quitarCuenta(c, x.optInt("id")); continue; }
-                    if (ViajeAutoService.absorbe(c, x.optString("codigo"))) quitarCuenta(c, x.optInt("id"));
-                    else mostrarCuenta(c, x, 0, x.optLong("llega", ahora));
+                    mostrarCuenta(c, x, 0, x.optLong("llega", ahora));
                     x.put("at", ahora);
                     x.put("revisar", ahora + 20_000L);
                     quedan.put(x);
@@ -315,7 +314,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
                         x.put("hasta", ahora + Math.min(15 * MIN, seg * 1000L + 3 * MIN));
                         x.put("at", ahora);
                         x.put("revisar", ahora + 20_000L);
-                        if (!ViajeAutoService.absorbe(c, x.optString("codigo"))) mostrarCuenta(c, x, min, ahora + seg * 1000L);
+                        mostrarCuenta(c, x, min, ahora + seg * 1000L);
                         quedan.put(x);
                         continue;
                     }
@@ -346,8 +345,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
             }
         }
         guardar(c, quedan);
-        // Si estás en la parada con el Pasaporte, su notificación enseña también este aviso (una sola, no dos)
-        ViajeAutoService.refrescar(c);
     }
 
     /** Segundos que le faltan al autobús de esa línea y destino (si el destino no cuadra, el primero de la línea). */
@@ -392,21 +389,13 @@ public class LlegadaReceiver extends BroadcastReceiver {
     static void cuentaAtras(Context c, JSONObject x, int seg) {
         long llega = System.currentTimeMillis() + seg * 1000L;
         int min = seg / 60;
-        // Para la barra: a qué hora llega y desde cuánto se empezó a contar (también la notificación del Pasaporte)
+        // Para la barra: a qué hora llega y desde cuánto se empezó a contar 
         try {
             x.put("llega", llega);
             x.put("segUlt", seg);   // el último dato de TUSSAM: los minutos del título salen de aquí, como en la app
             if (x.optInt("seg0", -1) < seg) x.put("seg0", seg);
             if (x.optInt("min0", -1) < (seg + 59) / 60) x.put("min0", (seg + 59) / 60);
         } catch (Exception ignored) { }
-        // Pasaporte sin abrir la app: cuando se empieza a contar, BusSev sigue el viaje solo en esa parada
-        // (si diste la ubicación «todo el tiempo»). Si estás lejos, se para en un minuto y se reintenta luego.
-        long probado = x.optLong("autoProbado", 0), ahoraMs = System.currentTimeMillis();
-        if (x.has("viaje") && ahoraMs - probado > 4 * MIN && x.optInt("autoVeces", 0) < 4
-                && ViajeAutoService.empezarDesdeAviso(c, x.optJSONObject("viaje"))) {
-            try { x.put("autoProbado", ahoraMs); x.put("autoVeces", x.optInt("autoVeces", 0) + 1); } catch (Exception ignored) { }
-        }
-        if (ViajeAutoService.absorbe(c, x.optString("codigo"))) { quitarCuenta(c, x.optInt("id")); return; }
         mostrarCuenta(c, x, min, llega);
     }
     static void mostrarCuenta(Context c, JSONObject x, int min, long llega) {
@@ -461,7 +450,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
         return b.build();
     }
 
-    /* Diseño del aviso (el mismo con o sin Pasaporte): línea y minutos con cuenta atrás, parada, etiquetas
+    /* Diseño del aviso (): línea y minutos con cuenta atrás, parada, etiquetas
        («Aviso a 2 min» / «Avisado» y «Estás en la parada»…) y la barra del autobús acercándose.
        p2Color: 0 verde, 1 ámbar, 2 rojo. */
     static void disenoAviso(Context c, Notification.Builder b, String titulo, String parada, String p1, boolean p1Ambar,
@@ -602,9 +591,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
         // Se quita sola cuando el autobús ya ha pasado (no se queda puesta todo el viaje)
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((long) Math.max(0, min) * MIN + 4 * MIN);
-        // Para el Pasaporte: Android apunta a qué hora llega ese bus a esa parada (lo usa «Me he subido»)
-        ViajeAutoService.apuntarPrevisto(c, x.optString("codigo"), x.optString("linea"), System.currentTimeMillis() + (long) Math.max(0, min) * MIN);
-        // La notificación única del Pasaporte (si estás en la parada) pasa a «Avisado» hasta que llega
         try {
             long ahora = System.currentTimeMillis();
             JSONObject av = new JSONObject().put("id", id).put("codigo", x.optString("codigo")).put("linea", x.optString("linea"))
@@ -616,7 +602,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
         vibrarFuerte(c);
     }
 
-    /* ---------- Notificación única con el Pasaporte ---------- */
+    /* ---------- Avisos activos por parada ---------- */
 
     /** El aviso que se está contando en esa parada (el que llega antes), o null. */
     static JSONObject avisoEn(Context c, String codigo) {
@@ -643,7 +629,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
             return o;
         } catch (Exception e) { return null; }
     }
-    /** Cuando el Pasaporte deja de enseñar el aviso (te subes, pulsas «Parar»…), vuelve la cuenta atrás de siempre. */
+    /** Vuelve la cuenta atrás de siempre. */
     static void reponerCuentas(Context c, String codigo) {
         long ahora = System.currentTimeMillis();
         JSONArray a = leer(c);
@@ -679,7 +665,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
         if (nm != null) { nm.cancel(id); nm.cancel(idCuenta(id)); }
         AvisoService.refrescar(c);
         ViajePlugin.emitir("bussevAvisoQuitado", String.valueOf(id));
-        ViajeAutoService.refrescar(c);
     }
     /** Los avisos quitados desde la notificación, para que la app los borre de su lista (y se olvidan). */
     static synchronized JSONArray recogerQuitados(Context c) {

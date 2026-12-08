@@ -122,13 +122,13 @@ public class AvisoService extends Service {
     }
 
     /* Mantiene el servicio en primer plano con la cuenta atrás del aviso más próximo (la misma notificación,
-       no una más). Si esa cuenta la enseña el Pasaporte, con una notificación escondida. */
+       no una más). */
     private void primerPlano() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         JSONObject x = primero(this);
         int id;
         Notification n;
-        if (x != null && !ViajeAutoService.absorbe(this, x.optString("codigo"))) {
+        if (x != null) {
             long ahora = System.currentTimeMillis();
             long llega = x.optLong("llega", 0);
             if (llega == 0 || (llega < ahora && !x.optBoolean("avisado", false)))
@@ -159,7 +159,7 @@ public class AvisoService extends Service {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CANAL_OCULTO) == null) {
             NotificationChannel s = new NotificationChannel(CANAL_OCULTO, "Aviso de llegada: vigilando", NotificationManager.IMPORTANCE_MIN);
-            s.setDescription("Mientras el Pasaporte ya enseña tu aviso. Va escondida al final de las notificaciones.");
+            s.setDescription("Vigila tus avisos de llegada. Va escondida al final de las notificaciones.");
             s.setSound(null, null);
             s.enableVibration(false);
             s.setShowBadge(false);

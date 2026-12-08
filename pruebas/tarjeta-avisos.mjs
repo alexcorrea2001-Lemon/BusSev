@@ -19,7 +19,7 @@ const det = { h1: 'Desvío', adjuntos: [], campos: [{ lab: 'Descripción', b: [
 ] }] };
 let lugares = [];
 const a = await arrancar({ capacitor: null, ls: {
-  'bussev.settings': { avisarVersion: false, contarViajes: false, avisosLinea: true },
+  'bussev.settings': { avisarVersion: false, avisosLinea: true },
   'bussev.favs': [{ codigo: '2', nombre: 'Menéndez Pelayo', alias: 'Casa' }],
   'bussev.cards': [card],
   'bussev.tussam.avisos': { at: ahora, lista: [{ id: 'desvio-29', titulo: 'LÍNEA 29. DESVÍO POR OBRAS', seccion: 'avisos', lineas: ['29'] }] },

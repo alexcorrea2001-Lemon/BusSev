@@ -8,7 +8,7 @@ const capacitor = {
   isPluginAvailable: (p) => ['BusSevApariencia'].includes(p),
   nativePromise: async (plugin, metodo) => (metodo === 'energia' ? { ...est } : {}),
 };
-const a = await arrancar({ capacitor, ls: { 'bussev.settings': { avisarVersion: false, contarViajes: false, refresh: 30 } } });
+const a = await arrancar({ capacitor, ls: { 'bussev.settings': { avisarVersion: false, refresh: 30 } } });
 const ev = (c) => a.w.eval(c);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const leer = async () => { await ev('energia.leer()'); };
@@ -70,10 +70,15 @@ assert.equal(ev('settings.ahorroBateria'), 'nunca');
 assert.ok(!a.w.document.documentElement.classList.contains('ahorro'), 'quita la clase al momento');
 
 assert.deepEqual(a.errores.filter((e) => !/maplibre|mapa/i.test(e)), [], 'sin errores');
-// Abrir la app directamente en el Pasaporte (desde la notificación de un sello) ya no falla
-const b = await arrancar({ hash: '#pasaporte', ls: { 'bussev.settings': { avisarVersion: false, contarViajes: false } } });
+// Abrir la app en #pasaporte (un enlace o notificación antigua) ya no falla ni deja una pantalla vacía
+const b = await arrancar({ hash: '#pasaporte', ls: { 'bussev.settings': { avisarVersion: false } } });
 await espera(800);
-assert.ok(!b.$('#view-pasaporte').hidden && /Pasaporte/.test(b.$('#view-pasaporte').textContent), 'abre el Pasaporte');
-assert.deepEqual(b.errores.filter((e) => !/maplibre|mapa/i.test(e)), [], 'sin errores al abrir en el Pasaporte');
+assert.ok(!b.$('#view-pasaporte'), 'ya no existe la pantalla del Pasaporte');
+assert.deepEqual(b.errores.filter((e) => !/maplibre|mapa/i.test(e)), [], 'sin errores al abrir un enlace antiguo');
+// Se borran los datos antiguos del Pasaporte guardados en el móvil
+const c = await arrancar({ ls: { 'bussev.pasaporte': { viajes: [{ id: 'x' }], logros: { 's:giralda': 1 } }, 'bussev.settings': { avisarVersion: false, contarViajes: true } } });
+await espera(300);
+assert.equal(c.w.localStorage.getItem('bussev.pasaporte'), null, 'se borran los datos del Pasaporte');
+assert.equal(c.w.eval("'contarViajes' in settings"), false, 'y su ajuste');
 console.log('tanda5: ok');
 process.exit(0);

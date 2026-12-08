@@ -83,7 +83,7 @@ const avisos = {
     let vigilado = false;
     if (plugin('BusSevViaje')) {
       try {
-        await native('BusSevViaje', 'vigilarLlegada', { id, codigo: a.codigo, parada: a.parada, linea: a.linea, destino: a.destino, antes: a.antes, at, sonido: settings.sonidoAviso || 'sistema', viaje: window.pasaporte?.auto?.datosAviso?.(a.codigo) });
+        await native('BusSevViaje', 'vigilarLlegada', { id, codigo: a.codigo, parada: a.parada, linea: a.linea, destino: a.destino, antes: a.antes, at, sonido: settings.sonidoAviso || 'sistema' });
         window.anio?.apuntar?.('aviso', { codigo: a.codigo, linea: a.linea });
         vigilado = true;
       } catch { /* se usa la notificación de siempre */ }
@@ -149,7 +149,7 @@ const repetidos = {
     if (!plugin('BusSevViaje')) throw new Error('Los avisos que se repiten solo funcionan en la app instalada.');
     await avisos.permiso();
     const nuevo = { ...r, id: r.id || (Math.floor(Math.random() * 900_000_000) + 100_000_000), codigo: String(r.codigo), linea: String(r.linea), sonido: settings.sonidoAviso || 'sistema' };
-    await native('BusSevViaje', 'repetirLlegada', { ...nuevo, viaje: window.pasaporte?.auto?.datosAviso?.(nuevo.codigo) });
+    await native('BusSevViaje', 'repetirLlegada', nuevo);
     store.set('avisosRep', [...this.list().filter((x) => x.id !== nuevo.id), nuevo]);
     return nuevo;
   },
@@ -330,7 +330,6 @@ const bajada = {
     try { await getPosition(true); } catch (e) { toast(geoErrorText(e)); return false; }   // pide el permiso de ubicación
     if (plugin('BusSevViaje')) {
       try { await avisos.permiso(); } catch (e) { toast(e.message); }
-      try { await window.pasaporte?.auto?.parar?.(); } catch { /* nada */ }
       try { await native('BusSevViaje', 'empezarBajada', { linea: lineaInfo(linea)?.etiqueta || etiquetaLinea(linea), paradas }); window.anio?.apuntar?.('bajada', { codigo: paradas[0]?.codigo, linea }); }
       catch (e) { toast(e?.message || 'No se ha podido empezar el aviso.'); return false; }
     } else this.empezarWeb(linea, paradas);
@@ -1108,7 +1107,7 @@ const copia = {
   crear() {
     const fotos = {};
     for (const c of tarjeta.list()) { const f = tarjeta.foto(c.num); if (f) fotos[c.num] = f; }
-    return { app: 'BusSev', version: 1, fecha: new Date().toISOString(), favs: favs.list(), cards: tarjeta.list(), settings, fotos, pasaporte: window.pasaporte?.copia?.() || [], anio: window.anio?.copia?.() || {} };
+    return { app: 'BusSev', version: 1, fecha: new Date().toISOString(), favs: favs.list(), cards: tarjeta.list(), settings, fotos, anio: window.anio?.copia?.() || {} };
   },
   async exportar() {
     const json = JSON.stringify(this.crear());
@@ -1151,11 +1150,7 @@ const copia = {
     if (['oscuro', 'claro', 'tema'].includes(S.mapStyle)) s.mapStyle = S.mapStyle;
     const fotos = {};
     for (const [k, v] of Object.entries(o.fotos || {})) if (/^\d{12}$/.test(k) && typeof v === 'string' && v.length < 900_000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v)) fotos[k] = v;
-    // Pasaporte: solo forma; quien decide si un viaje vale es Android, comprobando su firma (copia.aplicar)
-    const pas = (Array.isArray(o.pasaporte) ? o.pasaporte : []).slice(0, 2000).filter((v) => v && typeof v.id === 'string' && typeof v.firma === 'string' && /^[0-9a-f]{64}$/.test(v.firma))
-      .map((v) => ({ id: txt(v.id, 40), linea: txt(v.linea, 8), desde: txt(v.desde, 8), hasta: txt(v.hasta, 8), desdeNombre: txt(v.desdeNombre, 80), hastaNombre: txt(v.hastaNombre, 80),
-        lat: Number(v.lat) || 0, lon: Number(v.lon) || 0, inicio: Number(v.inicio) || 0, fin: Number(v.fin) || 0, paradas: Number(v.paradas) || 0, km: Number(v.km) || 0, verificado: v.verificado === true, firma: v.firma }));
-    return { favs: fv, cards, settings: s, fotos, pasaporte: pas, anio: o.anio && typeof o.anio === 'object' ? o.anio : null };
+    return { favs: fv, cards, settings: s, fotos, anio: o.anio && typeof o.anio === 'object' ? o.anio : null };
   },
   importar(file) {
     return new Promise((resolve, reject) => {
@@ -1172,7 +1167,6 @@ const copia = {
     for (const [k, v] of Object.entries(d.fotos)) tarjeta.setFoto(k, v);
     Object.assign(settings, d.settings); saveSettings(); applyTheme();
     if (d.anio) window.anio?.restaurar?.(d.anio);
-    if (d.pasaporte?.length) window.pasaporte?.restaurar(d.pasaporte).then((n) => { if (n) toast(`Pasaporte recuperado: ${n} ${n === 1 ? 'viaje' : 'viajes'}`); });
   },
 };
 

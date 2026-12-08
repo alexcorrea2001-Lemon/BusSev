@@ -18,7 +18,7 @@ const capacitor = {
 };
 const u = { saldo: 3.6, titulo: 'Bonobús saldo', fecha: Date.now() };
 const a = await arrancar({ capacitor, ls: {
-  'bussev.settings': { avisarVersion: false, contarViajes: false },
+  'bussev.settings': { avisarVersion: false },
   'bussev.favs': [{ codigo: '2', nombre: 'Menéndez Pelayo' }, { codigo: '3', nombre: 'Otra' }, { codigo: '85', nombre: 'Lejana', alias: 'Trabajo' }],
   'bussev.cards': [{ num: '182387834043', name: 'Mía', color: '#1f4fa0', ultimo: u }],
 } });

@@ -20,14 +20,14 @@ cuánto saldo tiene tu tarjeta y los avisos de desvíos y obras. Es gratis, no t
 - 🗺️ **Dónde va cada autobús** en el mapa, por las calles de verdad, y los **desvíos** dibujados.
 - 🧭 **Cómo llegar** a cualquier sitio, ahora o a una hora, combinando bus, Metro, Cercanías y Sevici.
 - 💳 El **saldo de tu tarjeta** acercándola al móvil, con su **historial** y cuándo te quedarás sin saldo.
-- 🛂 El **Pasaporte de Sevilla**: sellos y medallas por moverte en bus, y **Tu año en BusSev**.
+- ✨ **Tu año en BusSev**: tu resumen del año (paradas, líneas, hora punta…) para ver y compartir.
 - ⚠️ Los **avisos de TUSSAM** (desvíos, obras, horarios especiales) de tus líneas.
 - 🎨 Todo **a tu gusto**: colores, estilos, iconos, temáticas de Sevilla… y pensada para **gastar poca batería y datos**.
 
 ### Índice
 [Favoritas](#favoritas) · [Parada](#parada) · [Avisos de llegada](#avisos-llegada) · [Cómo llegar](#como-llegar) ·
 [Avísame al bajar](#avisame-bajar) · [Mapa](#mapa) · [Buscador](#buscador) · [Líneas](#lineas) · [Cerca](#cerca) ·
-[Tarjeta](#tarjeta) · [Pasaporte de Sevilla](#pasaporte) · [Tu año](#tu-anio) · [Avisos de TUSSAM](#avisos-tussam) ·
+[Tarjeta](#tarjeta) · [Tu año](#tu-anio) · [Avisos de TUSSAM](#avisos-tussam) ·
 [Widgets](#widgets) · [Sin conexión](#sin-conexion) · [Batería y datos](#bateria-datos) · [Ajustes](#ajustes) ·
 [Instalar](#instalar) · [Preguntas](#preguntas)
 
@@ -205,46 +205,14 @@ Las paradas que tienes cerca y cuánto le falta a cada autobús. Si tienes la ub
 
 <p align="center"><img src="docs/capturas/tarjeta.jpg" alt="Tarjeta TUSSAM" width="240"> <img src="docs/capturas/saldo.jpg" alt="Historial del saldo y previsión" width="240"></p>
 
-<a id="pasaporte"></a>
-
-### 🛂 Pasaporte de Sevilla
-Colecciona **sellos** de 30 lugares (Giralda, Torre del Oro, Triana, Plaza de España, Las Setas, la Macarena,
-el Real de la Feria, Torre Sevilla, el Alamillo, el Estadio de La Cartuja, Los Remedios, Sevilla Este…) y
-**37 medallas** de bronce, plata y oro: 1 a 250 viajes, 5 a 30 líneas, kilómetros (Maratón, «Hasta Madrid»),
-Búho, Madrugador, Cenicienta, transbordos, ida y vuelta, rachas, la Ruta monumental, los dos estadios,
-Semana Santa, Feria, Navidad, Nochevieja, Reyes… Está en la pestaña **Tarjeta**, debajo de las tarifas.
-- **Tus viajes cuentan solos**: abre BusSev en la parada para ver cuánto le falta a tu bus, como siempre, y súbete.
-  BusSev sigue el viaje unos minutos con la ubicación (solo el permiso «mientras usas la app») y, al bajarte, te
-  dice si ha contado. Si solo mirabas desde casa o te vas sin subirte, se apaga sola sin decir nada. También
-  cuentan los viajes con «Avísame al bajar» y, si activas **«Contar también con el aviso de llegada»** (con la
-  ubicación «todo el tiempo»), los de tus avisos aunque no abras la app.
-  Se puede apagar en *Ajustes → Pasaporte de Sevilla → Contar mis viajes*.
-- Solo cuentan los **viajes verificados**. El móvil comprueba que TUSSAM daba **ese autobús llegando a tu parada**
-  cuando saliste, que tu posición ha ido **por su recorrido a la par que él** (adivina en qué línea vas aunque
-  varias salgan de la misma parada) y que la ubicación **no es falsa** (apps de GPS simulado). Si ibas en coche
-  o en bici por la misma calle, no cuenta.
-- **Tus últimos viajes** enseña también los que **no han contado, con el motivo** y lo que vio el GPS (cuántas
-  posiciones llegaron, la velocidad máxima…). Si no se sabe en qué línea ibas, sale «?» en vez de una al azar. Si
-  Android paró el seguimiento por el ahorro de batería del fabricante, lo anota («pon BusSev en batería *Sin
-  restricciones*»).
-- Cada viaje va **firmado** dentro de la app, así que no se pueden inventar viajes ni colarlos en una copia de
-  seguridad: al restaurar solo entran los que tienen la firma buena.
-- **Mapa de sellos**: los 30 sitios en el mapa, los que tienes en color y los que te faltan en gris. Toca uno y te
-  dice qué línea te lleva directa desde tu primera favorita, cuántas paradas son y cuánto andas al bajarte, con
-  un botón para abrir «Cómo llegar». Se mueve con un dedo y se acerca con dos.
-- Al ganar un sello o una medalla te llega una **notificación con su dibujo**, y la puedes **compartir** como imagen.
-
-<p align="center"><img src="docs/capturas/pasaporte.jpg" alt="Sellos del Pasaporte de Sevilla" width="260"></p>
-
 <a id="tu-anio"></a>
 
 ### ✨ Tu año en BusSev
 Del **1 de diciembre al 15 de enero**, Favoritas te enseña una tarjeta (**«Tu año»**, en la fila de arriba) con tu resumen del año en **historias a pantalla completa**
 (toca a la derecha para avanzar, a la izquierda para volver, mantén pulsado para pausar): los días que usaste BusSev
-y tu mes más busero, tu **parada y tu línea del año**, tu hora punta, tus viajes verificados (km, vueltas a la C1
-y CO₂ que no echó un coche), sellos y medallas, los avisos que te salvaron, lo que gastaste en el bonobús y
+y tu mes más busero, tu **parada y tu línea del año**, tu hora punta, los avisos que te salvaron, lo que gastaste en el bonobús y
 **qué tipo de viajero eres** (Búho, Madrugador, Explorador, Previsor…). Al final, una tarjeta para **compartir**
-como imagen. El resto del año puedes verlo «hasta ahora» desde el Pasaporte. Todo se calcula en tu móvil y va en
+como imagen. Fuera de esas fechas no aparece. Todo se calcula en tu móvil y va en
 la copia de seguridad; solo sale la imagen que tú compartas.
 
 <a id="avisos-tussam"></a>
@@ -314,7 +282,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - Cada cuánto **se actualizan los tiempos** y si ver los **autobuses en directo** en el mapa.
 - **Accesibilidad**: **modo sencillo** (solo lo esencial y botones grandes), tamaño del texto, botones más grandes,
   alto contraste, menos animaciones, vibración y **lectura en voz alta** (también al abrir una parada).
-- **Tus datos**: **copia de seguridad** de favoritas, tarjetas, ajustes y Pasaporte en un archivo, para pasarlo a
+- **Tus datos**: **copia de seguridad** de favoritas, tarjetas y ajustes en un archivo, para pasarlo a
   otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
 - **Actualizaciones**: busca, descarga e instala la versión nueva desde la propia app, y te enseña sus novedades:
   también, cuando la revisión diaria trae datos nuevos de TUSSAM, **qué líneas cambian de
@@ -347,10 +315,9 @@ e instálalo **encima**: no pierdes tus favoritas ni tus tarjetas. BusSev tambi�
 ### Permisos que te puede pedir
 | Permiso | Para qué | ¿Obligatorio? |
 |---|---|---|
-| **Ubicación** (solo mientras usas la app) | Paradas cerca, Cómo llegar desde donde estás, «Avísame al bajar», ¿Llego o no llego?, favoritas por cercanía y que tus viajes cuenten en el Pasaporte | No: solo cuando usas esas funciones |
-| **Ubicación «todo el tiempo»** | Solo si activas «Contar también con el aviso de llegada» (Ajustes → Pasaporte): seguir el viaje en los minutos antes de tu aviso aunque no abras la app | No, y está apagado si no lo activas |
+| **Ubicación** (solo mientras usas la app) | Paradas cerca, Cómo llegar desde donde estás, «Avísame al bajar», ¿Llego o no llego?, favoritas por cercanía | No: solo cuando usas esas funciones |
 | **NFC** | Leer tu tarjeta TUSSAM al acercarla | No: también puedes escribir el número |
-| **Notificaciones** | Avisos de llegada, de bajada, de saldo bajo, de TUSSAM y de sellos y medallas | No |
+| **Notificaciones** | Avisos de llegada, de bajada, de saldo bajo y de TUSSAM | No |
 | **Alarmas y recordatorios** | Que los avisos de llegada y los que se repiten suenen a su hora exacta | No, pero sin él pueden llegar con retraso |
 | **Instalar apps** | Instalar la versión nueva desde la propia app | No: Android te lo pregunta solo la primera vez que actualizas |
 
@@ -387,7 +354,7 @@ No. TUSSAM no publica ese historial en su web pública.
 
 **¿Puedo hacer una copia de mis favoritas y tarjetas?**
 Sí: *Ajustes → Tus datos → Copia de seguridad*. Guarda favoritas, tarjetas (con su historial de saldo), ajustes y
-el Pasaporte, y te sirve para pasarlo todo a otro móvil.
+lo de «Tu año», y te sirve para pasarlo todo a otro móvil.
 
 ---
 

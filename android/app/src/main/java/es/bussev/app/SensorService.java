@@ -118,7 +118,6 @@ public class SensorService extends Service {
             // El bus ya ha pasado (iba a 0–1 min y ahora sale el siguiente, mucho más lejos)
             if (minAnterior >= 0 && minAnterior <= 1 && m >= 4) { llegado(); return; }
             minAnterior = m; minutos = m;
-            if (m <= 2) ViajeAutoService.apuntarPrevisto(this, codigo, linea, System.currentTimeMillis() + (long) m * 60_000L);
             if (m > minMax) minMax = m;
             int nivel = m <= 0 ? 0 : m <= 1 ? 0 : m;     // en el último minuto ya es «llegando»
             if (nivel <= 5 && nivel < ultimoNivel) {
@@ -147,7 +146,6 @@ public class SensorService extends Service {
 
     private void llegado() {
         terminado = true;
-        ViajeAutoService.apuntarPrevisto(this, codigo, linea, System.currentTimeMillis());
         actualizar("Llegando", "Tu autobús está llegando");
         h.removeCallbacksAndMessages(null);
         h.postDelayed(new Runnable() { public void run() { parar(); } }, 90_000L);

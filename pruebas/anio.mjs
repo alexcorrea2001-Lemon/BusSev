@@ -27,17 +27,12 @@ ev(`anio.saldo(10, 8.6); anio.saldo(8.6, 18.6); anio.saldo(null, 5)`);
 assert.equal(anioHoy().gasto, 1.4, 'lo que baja el saldo es gasto');
 assert.equal(anioHoy().recargas, 10, 'lo que sube es recarga');
 
-// Resumen: los viajes verificados del Pasaporte suman y deciden la línea del año
-const t0 = new Date(y, 0, 10, 8, 0).getTime();
-const viajes = Array.from({ length: 6 }, (_, i) => ({ id: 'v' + i, linea: '05', desde: '7', hasta: '8', lat: 37.40, lon: -5.97, inicio: t0 + i * 864e5, fin: t0 + i * 864e5 + 6e5, paradas: 9, km: 5, verificado: true, firma: 'f'.repeat(64) }));
-viajes.push({ ...viajes[0], id: 'malo', linea: 'C2', verificado: false });
-ev(`pasaporte.registrar(${JSON.stringify(viajes)})`);
+// Resumen: sale de lo que miras y de los avisos (ya no hay viajes verificados)
 const d = J(`anio.datos(${y})`);
-assert.equal(d.viajes, 6, 'solo los verificados');
-assert.equal(d.km, 30);
-assert.equal(d.topLineas[0].linea, '05', '6 viajes × 3 pesan más que las consultas de la 27');
+assert.equal(d.topLineas[0].linea, '27', 'la línea más consultada');
+assert.ok(!('viajes' in d) && !('logros' in d), 'sin viajes ni sellos');
 assert.equal(d.topParadas.find((p) => p.codigo === '2')?.nombre, 'Casa', 'las favoritas salen con su nombre');
-assert.ok(d.diasUsados >= 2 && d.horaPunta != null && d.perfil.nombre, 'días, hora punta y perfil');
+assert.ok(d.horaPunta != null && d.perfil.nombre, 'días, hora punta y perfil');
 
 // Cuándo se anuncia: del 1 de diciembre al 15 de enero (en enero, el año anterior)
 assert.equal(ev(`anio.temporada(new Date(2026, 10, 30).getTime())`), false);
@@ -47,8 +42,6 @@ assert.equal(ev(`anio.temporada(new Date(2027, 0, 16).getTime())`), false);
 assert.equal(ev(`anio.anioResumen(new Date(2027, 0, 5).getTime())`), 2026);
 
 // Las historias: se abren, avanzan al tocar y terminan en la tarjeta para compartir
-await a.ir('#pasaporte', 400);
-assert.ok(!a.$('a.wr-ent'), 'el Pasaporte ya no lleva la tarjeta de «Tu año» (queda en Favoritas)');
 await a.ir('#tuano', 500);
 const n = a.w.document.querySelectorAll('.wr-barras span').length;
 assert.ok(n >= 6, `hay historias (${n})`);

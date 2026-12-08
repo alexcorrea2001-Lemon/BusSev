@@ -11,7 +11,7 @@ const capacitor = {
   },
 };
 const a = await arrancar({ capacitor, ls: {
-  'bussev.settings': { avisarVersion: false, contarViajes: false },
+  'bussev.settings': { avisarVersion: false },
   'bussev.favs': [{ codigo: '2', nombre: 'Menéndez Pelayo' }],
 } });
 const ev = (c) => a.w.eval(c);
@@ -41,21 +41,9 @@ await a.ir('#parada-2', 400);
 assert.ok(a.$('#view-parada') || a.$('.detail-head'), 'abre la parada');
 await a.ir('#favoritas', 400);
 
-// ---------- Mapa de sellos: qué línea te lleva ----------
-ev(`window.BUSSEV_DATA = { paradas: [
-  { codigo: '2', nombre: 'Origen', latitud: 37.38, longitud: -5.97 },
-  { codigo: '10', nombre: 'Intermedia', latitud: 37.383, longitud: -5.975 },
-  { codigo: '11', nombre: 'Junto al sitio', latitud: 37.386, longitud: -5.99 },
-], recorridos: [['2','27',1,1],['10','27',1,2],['11','27',1,3],['2','C1',1,5],['11','C1',1,6]] }`);
-const lugar = ev(`JSON.stringify(['prueba', 'Sitio de prueba', 37.3862, -5.9901, 150, 'giralda', '#000'])`);
-const ls = ev(`JSON.stringify(pasaporte.lineasHacia('2', ${lugar}))`);
-assert.deepEqual(JSON.parse(ls), [{ linea: 'C1', paradas: 1, hasta: '11', andando: 1 }, { linea: '27', paradas: 2, hasta: '11', andando: 1 }], 'directas, la más corta primero');
-assert.deepEqual(JSON.parse(ev(`JSON.stringify(pasaporte.lineasHacia('999', ${lugar}))`)), []);
-const id = ev(`pasaporte.LUGARES[0][0]`);
-ev(`pasaporte.fichaLugar('${id}')`); await espera(150);
-assert.ok(a.$('.modal #lf-ir'), 'ficha con «Cómo llegar»');
-a.$('.modal #lf-ir').click(); await espera(400);
-assert.equal(a.w.location.hash, '#ruta');
+// ---------- Sitios conocidos: se buscan por nombre sin conexión ----------
+assert.ok(JSON.parse(ev(`JSON.stringify(window.LUGARES_SEVILLA.map((l) => l[1]))`)).includes('La Giralda'), 'hay sitios conocidos');
+assert.equal(ev(`typeof window.pasaporte`), 'undefined', 'ya no existe el Pasaporte');
 
 // ---------- Consejos ----------
 await a.ir('#favoritas', 400);
