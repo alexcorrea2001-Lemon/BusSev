@@ -917,6 +917,15 @@ function getShape(numero, sentido, stops, vivo = false) {
         idx.push(best); desde = best;
       }
     }
+    // Con las paradas actuales de TUSSAM, la línea empieza en la primera y acaba en la última: si el recorrido de la app
+    // llegaba más lejos (la línea se ha acortado por obras o cambio de cabecera), se corta ahí en vez de dejar la cola vieja.
+    if (vivo && idx.length >= 2) {
+      const a = idx[0], b = idx[idx.length - 1];
+      const cerca = (p, k) => haversine([p.latitud, p.longitud], pts[k]) <= 150;
+      if (b > a && (a > 0 || b < pts.length - 1) && cerca(stops[0], a) && cerca(stops[stops.length - 1], b)) {
+        pts = pts.slice(a, b + 1); idx = idx.map((i) => i - a);
+      }
+    }
   } else {
     pts = stops.map((p) => [p.latitud, p.longitud]);
     idx = stops.map((_, i) => i);

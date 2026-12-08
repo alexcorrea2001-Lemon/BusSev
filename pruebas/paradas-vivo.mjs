@@ -92,4 +92,20 @@ assert.ok(dv[i778] < 60, `la parada nueva de Becerril queda sobre la línea (${M
 cx.cache.shapes.clear();
 const dg = dist(mk(guardadas(1)).filter((s) => s.latitud), true);
 assert.ok(dg.length > 10);
+// 3) línea acortada: si TUSSAM ya no pasa por las primeras paradas, el dibujo no deja la cola vieja (línea 1: San Lázaro)
+{
+  const l1 = Object.values(D.recorridos).filter((x) => x[1] === '01' && x[2] === 1).sort((x, y) => x[3] - y[3]).map((x) => x[0]);
+  const cortas = mk(l1.slice(3));   // sin 1092, 1090, 1091 (las 3 primeras)
+  const largo = (sh) => sh.cum[sh.cum.length - 1];
+  cx.cache.shapes.clear();
+  const completa = cx.getShape('01', 1, mk(l1), false), recortada = cx.getShape('01', 1, cortas, true);
+  assert.ok(largo(recortada) < largo(completa) - 500, `la línea acortada no dibuja la cola vieja (${Math.round(largo(completa))} → ${Math.round(largo(recortada))} m)`);
+  const p0 = recortada.pts[recortada.idx[0]], s0 = cortas[0];
+  assert.ok(cx.haversine([s0.latitud, s0.longitud], p0) < 150 && recortada.idx[0] === 0, 'empieza en la primera parada actual');
+  assert.equal(recortada.idx.length, cortas.length);
+  // sin cambios en los extremos no se corta nada
+  cx.cache.shapes.clear();
+  const igual = cx.getShape('01', 1, mk(l1), true);
+  assert.ok(Math.abs(largo(igual) - largo(completa)) < 200, 'con las mismas paradas el dibujo no se recorta');
+}
 console.log('paradas en vivo OK');
