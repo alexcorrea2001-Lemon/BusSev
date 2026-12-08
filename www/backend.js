@@ -117,6 +117,11 @@
     }).join(' | ');
     anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${resumen}`);
     if (Object.values(por).some((arr) => arr.length < 2)) return null;
+    // Una respuesta recortada (muchas menos paradas que las guardadas) no es fiable: mejor lo guardado
+    for (const s of Object.keys(por)) {
+      const g = local0.filter((p) => String(p.sentido) === String(s)).length;
+      if (g >= 6 && por[s].length < g * 0.6) return null;
+    }
     const local = recorrido.get(numero);
     if (local && local.length) {
       const cods = new Set(local.map((p) => p.codigo));

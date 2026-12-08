@@ -2159,7 +2159,7 @@ async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado) 
   alAvanzar?.([...best.values()]);
   return { buses: [...best.values()], ok, total: ks.length, limited, porCalle: shape.porCalle };
 }
-const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? `Llega a ${esc(b.hacia)} en ${b.min <= 0 ? 'nada' : b.min + ' min'}` : `${b.min <= 0 ? 'Llegando' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}`}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
+const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? (b.min <= 0 ? `Llegando a ${esc(b.hacia)}` : `Dentro de ${b.min} min llega a ${esc(b.hacia)}`) : `${b.min <= 0 ? 'Llegando' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}`}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
 
 /* ---------- Desvíos en el mapa de una línea ----------
    Con el texto del aviso (window.avisosTussam.desvioDeLinea) se buscan, entre las paradas de este sentido, las
