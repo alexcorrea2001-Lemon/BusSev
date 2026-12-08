@@ -17,6 +17,7 @@ const PRUEBAS = [
   ['Recorridos: extremos en las paradas y dibujo anterior', 'node', ['recorridos-gen.mjs']],
   ['Líneas juntas en el mapa (carriles)', 'node', ['carriles.mjs']],
   ['Paradas en vivo del mapa (desvíos y paradas nuevas)', 'node', ['paradas-vivo.mjs']],
+  ['Datos por internet (publicar y bajar)', 'node', ['datos-internet.mjs']],
   ['Aviso de versión nueva', 'node', ['aviso_version.mjs']],
   ['Ahorro de batería', 'node', ['reposo.mjs']],
   ['Temáticas, días especiales y vehículos', 'node', ['tematicas.mjs']],

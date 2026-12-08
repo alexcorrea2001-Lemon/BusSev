@@ -1,0 +1,123 @@
+# Datos por internet de BusSev.
+# Cada día de madrugada mira si TUSSAM, Metro o Renfe han publicado horarios, paradas o recorridos nuevos. Si los hay:
+#   1. los descarga y recalcula los recorridos por calle,
+#   2. pasa las comprobaciones automáticas (si alguna falla, NO se publica nada),
+#   3. los guarda en el repositorio (www/ para la próxima APK y datos/ para que la app los baje sola).
+# La app los baja al abrirse (www/ota.js). NO se compila ninguna APK por esto: la APK solo se compila cuando cambia
+# el código de la app (workflow «Compilar APK», al subir cambios o a mano).
+# Esta revisión también mantiene encendidas las tareas programadas (GitHub las apaga tras 60 días sin actividad).
+name: Datos por internet
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * *"   # cada día a las 3:23 (UTC)
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: datos
+  cancel-in-progress: false
+
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # todo el historial: para contar qué ha cambiado
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      # Horarios oficiales de TUSSAM (paradas, líneas y recorridos). Si falla, se usan los que ya hay.
+      - name: Actualizar paradas y recorridos (datos oficiales)
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          NAP_API_KEY: ${{ secrets.NAP_API_KEY }}
+        run: bash scripts/actualizar_datos.sh
+
+      - name: Actualizar el Metro de Sevilla (datos oficiales)
+        continue-on-error: true
+        timeout-minutes: 4
+        env:
+          NAP_API_KEY: ${{ secrets.NAP_API_KEY }}
+        run: bash scripts/actualizar_metro.sh
+
+      - name: Actualizar Cercanías (datos oficiales de Renfe)
+        continue-on-error: true
+        timeout-minutes: 6
+        run: bash scripts/actualizar_cercanias.sh
+
+      - name: ¿Han publicado datos nuevos?
+        id: datos
+        run: |
+          if git diff --quiet -- www/data.js geojson/lineas.json www/horarios.js www/metro.js www/cercanias.js; then
+            echo "cambio=no" >> "$GITHUB_OUTPUT"; echo "Los datos oficiales ya estaban al día."
+          else
+            echo "cambio=si" >> "$GITHUB_OUTPUT"; echo "Hay datos oficiales nuevos."
+          fi
+
+      - name: Guardar los recorridos de antes (para las novedades)
+        run: cp www/recorridos.js "$RUNNER_TEMP/recorridos_antes.js" 2>/dev/null || echo "No había recorridos."
+
+      # Si el servidor de mapas falla o tarda no se detiene nada: se quedan los recorridos que ya había.
+      - name: Calcular recorridos por calle
+        continue-on-error: true
+        timeout-minutes: 18
+        env:
+          LIMITE_COMPLETO_MIN: "15"
+          LIMITE_TOTAL_MIN: "16"
+        run: node scripts/recorridos.mjs || echo "Recorridos omitidos; se quedan los de antes."
+
+      - name: Novedades de los recorridos
+        if: steps.datos.outputs.cambio == 'si'
+        continue-on-error: true
+        run: node scripts/novedades.mjs --recorridos "$RUNNER_TEMP/recorridos_antes.js" www/recorridos.js www/data.js www/novedades.json || true
+
+      - name: Preparar los datos para la app
+        run: node scripts/publicar_datos.mjs
+
+      - name: ¿Hay algo que guardar?
+        id: guardar
+        run: |
+          if [ -z "$(git status --porcelain -- www geojson datos)" ]; then
+            echo "si=no" >> "$GITHUB_OUTPUT"; echo "Nada nuevo: no se publica nada."
+          else
+            echo "si=si" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Si alguna comprobación falla, la ejecución se para aquí y los datos NO llegan a ningún móvil.
+      - name: Comprobaciones automáticas
+        if: steps.guardar.outputs.si == 'si'
+        run: |
+          npm install --no-save --no-audit --no-fund jsdom@31
+          node pruebas/ejecutar.mjs
+
+      - name: Guardar en el repositorio
+        if: steps.guardar.outputs.si == 'si'
+        run: |
+          git config user.name "BusSev (automático)"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add www/data.js geojson/lineas.json www/recorridos.js datos
+          for f in www/horarios.js www/metro.js www/cercanias.js www/novedades.json; do [ -f "$f" ] && git add "$f"; done
+          # El mensaje dice QUÉ ha cambiado (p. ej. «Datos oficiales: Cercanías (horario de C2 y C5)»)
+          TITULO="$(node scripts/resumen_cambios.mjs --datos | head -1)"
+          [ -n "$TITULO" ] || TITULO="Datos actualizados"
+          git commit -m "$TITULO" -m "$(cat "$RUNNER_TEMP/resumen_datos.md" 2>/dev/null)"
+          git pull --rebase -q || true
+          git push
+
+      - name: Mantener encendidas las revisiones programadas
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for w in datos.yml calles.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$w/enable" && echo "Encendida: $w" || echo "No se ha podido encender $w (no pasa nada)"
+          done

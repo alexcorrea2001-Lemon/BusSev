@@ -1,8 +1,7 @@
 # Compila el APK de BusSev.
-# - Cada vez que subes cambios, o a mano: pestaña Actions → "Compilar APK" → Run workflow.
-# - Además, cada lunes de madrugada revisa si TUSSAM (y Metro y Renfe) han publicado horarios o
-#   recorridos nuevos y, solo si los hay, compila una versión nueva sola. Esa revisión también mantiene
-#   encendidas las tareas programadas (GitHub las apaga tras 60 días sin actividad en el repositorio).
+# - Cada vez que subes cambios al código, o a mano: pestaña Actions → "Compilar APK" → Run workflow.
+# - Los horarios, paradas y recorridos NO compilan nada: los revisa cada día «Datos por internet» (datos.yml) y la
+#   app los baja sola. Esta APK lleva los datos que había en el repositorio al compilar.
 # El APK aparece en la pestaña Releases del repositorio.
 # Para cambiar el nombre de la versión (v1.1.2, v1.1.3…) edita el archivo VERSION.
 name: Compilar APK
@@ -11,8 +10,6 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
-  schedule:
-    - cron: "17 4 * * 1"   # cada lunes a las 4:17 (UTC)
 
 permissions:
   contents: write
@@ -49,71 +46,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      # Horarios oficiales de TUSSAM (paradas, líneas y recorridos). Si falla, se usan los que ya hay.
-      - name: Actualizar paradas y recorridos (datos oficiales)
-        continue-on-error: true
-        timeout-minutes: 8
-        env:
-          NAP_API_KEY: ${{ secrets.NAP_API_KEY }}
-        run: bash scripts/actualizar_datos.sh
-
-      # Metro de Sevilla (horario oficial): para el mapa y para «Cómo llegar» en bus + metro. Si falla, sin metro.
-      - name: Actualizar el Metro de Sevilla (datos oficiales)
-        continue-on-error: true
-        timeout-minutes: 4
-        env:
-          NAP_API_KEY: ${{ secrets.NAP_API_KEY }}
-        run: bash scripts/actualizar_metro.sh
-
-      # Cercanías Renfe de Sevilla (horario oficial de Renfe): para el mapa y «Cómo llegar». Si falla, sin Cercanías.
-      - name: Actualizar Cercanías (datos oficiales de Renfe)
-        continue-on-error: true
-        timeout-minutes: 6
-        run: bash scripts/actualizar_cercanias.sh
-
-      - name: Guardar los datos nuevos en el repositorio
-        id: datos
-        run: |
-          if git diff --quiet -- www/data.js geojson/lineas.json && { [ ! -f www/horarios.js ] || git ls-files --error-unmatch www/horarios.js >/dev/null 2>&1 && git diff --quiet -- www/horarios.js; } && { [ ! -f www/metro.js ] || git ls-files --error-unmatch www/metro.js >/dev/null 2>&1 && git diff --quiet -- www/metro.js; } && { [ ! -f www/cercanias.js ] || git ls-files --error-unmatch www/cercanias.js >/dev/null 2>&1 && git diff --quiet -- www/cercanias.js; }; then
-            echo "cambio=no" >> "$GITHUB_OUTPUT"
-            echo "Los datos y el trazado ya estaban al día."
-          else
-            echo "cambio=si" >> "$GITHUB_OUTPUT"
-            git config user.name "BusSev (automático)"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add www/data.js geojson/lineas.json
-            if [ -f www/horarios.js ]; then git add www/horarios.js; fi
-            if [ -f www/metro.js ]; then git add www/metro.js; fi
-            if [ -f www/cercanias.js ]; then git add www/cercanias.js; fi
-            if [ -f www/novedades.json ]; then git add www/novedades.json; fi
-            # El mensaje dice QUÉ ha cambiado (p. ej. «Datos oficiales: Cercanías (horario de C2 y C5)»)
-            TITULO="$(node scripts/resumen_cambios.mjs --datos | head -1)"
-            [ -n "$TITULO" ] || TITULO="Datos oficiales actualizados"
-            git commit -m "$TITULO" -m "$(cat "$RUNNER_TEMP/resumen_datos.md" 2>/dev/null)"
-            git push || echo "No se han podido guardar en el repositorio (no pasa nada: van igual en el APK)."
-          fi
-
-      # Segunda protección contra la inactividad: vuelve a encender las dos tareas programadas
-      # (Compilar APK y Calles OSM). Encenderlas cuenta para GitHub y reinicia sus 60 días.
-      - name: Mantener encendidas las revisiones programadas
-        if: always() && github.event_name != 'push'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for w in apk.yml calles.yml; do
-            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$w/enable" && echo "Encendida: $w" || echo "No se ha podido encender $w (no pasa nada)"
-          done
-
-      # En la revisión semanal, si no hay nada nuevo, no se compila (no se llena Releases de copias)
+      # Los datos (TUSSAM, Metro, Cercanías) los actualiza cada día «Datos por internet» (datos.yml): aquí se usan los del repositorio.
       - name: ¿Hace falta compilar?
         id: seguir
-        run: |
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ steps.datos.outputs.cambio }}" = "no" ]; then
-            echo "si=no" >> "$GITHUB_OUTPUT"; echo "Revisión semanal: sin cambios, no se compila."
-          else
-            echo "si=si" >> "$GITHUB_OUTPUT"
-          fi
+        run: echo "si=si" >> "$GITHUB_OUTPUT"
 
       - name: Instalar Capacitor
         if: steps.seguir.outputs.si == 'si'
@@ -152,20 +88,14 @@ jobs:
             git push || echo "No se han podido guardar (no pasa nada: van igual en el APK)."
           fi
 
-      # Qué líneas cambian de calle en el mapa (aunque paren en las mismas paradas): se añade a www/novedades.json
-      # para que la app lo enseñe al actualizar y vaya en la descripción de la versión. Solo cuando TUSSAM ha
-      # publicado datos nuevos (si el cambio viene de cómo calcula la app los recorridos, no se anuncia).
-      - name: Novedades de los recorridos
-        if: steps.seguir.outputs.si == 'si' && steps.datos.outputs.cambio == 'si'
-        continue-on-error: true
-        run: node scripts/novedades.mjs --recorridos "$RUNNER_TEMP/recorridos_antes.js" www/recorridos.js www/data.js www/novedades.json || true
-
       # Número de versión dentro de la app (para el botón «Buscar actualización» de Ajustes)
       - name: Apuntar la versión
         if: steps.seguir.outputs.si == 'si'
         run: |
-          printf '/* Lo escribe GitHub al compilar. */\nwindow.BUSSEV_VERSION = { version: "%s", build: %s, fecha: "%s", repo: "%s" };\n' \
-            "$VERSION" "$NUMERO" "$(date -u +%Y-%m-%d)" "${{ github.repository }}" > www/version.js
+          # «datos»: de cuándo son los datos que lleva este APK (los de internet solo se usan si son más nuevos)
+          DATOS="$(node -e 'try{process.stdout.write(JSON.parse(require("fs").readFileSync("datos/manifest.json","utf8")).generado)}catch(e){}')"
+          printf '/* Lo escribe GitHub al compilar. */\nwindow.BUSSEV_VERSION = { version: "%s", build: %s, fecha: "%s", datos: "%s", repo: "%s" };\n' \
+            "$VERSION" "$NUMERO" "$(date -u +%Y-%m-%d)" "$DATOS" "${{ github.repository }}" > www/version.js
           cat www/version.js
 
       # Las imágenes demasiado pesadas (p. ej. una foto original subida tal cual) se reducen solo para el APK:
@@ -276,7 +206,7 @@ jobs:
           make_latest: true
           body: |
             Descarga **BusSev.apk** desde el móvil y ábrelo para instalarlo (se instala encima, sin perder nada).
-            ${{ steps.datos.outputs.cambio == 'si' && 'Incluye los horarios y recorridos oficiales más recientes de TUSSAM.' || '' }}
+            Incluye los horarios y recorridos oficiales que había al compilar (los más nuevos los baja la app sola por internet).
             Compilación ${{ env.NUMERO }}.
 
             ${{ env.CAMBIOS_MD }}

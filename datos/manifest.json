@@ -1,0 +1,26 @@
+{
+ "formato": 1,
+ "generado": "2026-12-08T15:03:52.256Z",
+ "archivos": {
+  "data": {
+   "huella": "b8970095110abbf4",
+   "bytes": 308151
+  },
+  "recorridos": {
+   "huella": "c83ca1b5682c20ab",
+   "bytes": 132153
+  },
+  "horarios": {
+   "huella": "a409f8ad0148f695",
+   "bytes": 98626
+  },
+  "metro": {
+   "huella": "00b72bd093f8655f",
+   "bytes": 6258
+  },
+  "cercanias": {
+   "huella": "c214b90b2631bd85",
+   "bytes": 8128
+  }
+ }
+}

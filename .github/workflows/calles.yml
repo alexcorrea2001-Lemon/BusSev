@@ -143,6 +143,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for w in apk.yml calles.yml; do
+          for w in datos.yml calles.yml; do
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$w/enable" && echo "Encendida: $w" || echo "No se ha podido encender $w (no pasa nada)"
           done

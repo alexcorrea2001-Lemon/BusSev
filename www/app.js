@@ -22,7 +22,7 @@ const store = {
 };
 const DEFAULTS = {
   theme: 'dark', color: 'rojo', refresh: 30, liveLines: true, mapStyle: 'oscuro',
-  tematicaAuto: true, felicitaciones: true, tematica: 'normal', cieloSevilla: false, contarViajes: true, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
+  tematicaAuto: true, felicitaciones: true, datosInternet: true, tematica: 'normal', cieloSevilla: false, contarViajes: true, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
   voz: false, vozAuto: false, letraGrande: false, escalaTexto: 1.22, altoContraste: false, menosAnimaciones: false, vibrar: true, botonesGrandes: false,
   modoSencillo: false,
   revisarCada: 3, avisosTussam: 'mias', avisosSilencio: true, silencioDesde: '23:00', silencioHasta: '08:00', avisosResumen: true, avisosTarjetas: true, avisosParada: true, avisosLinea: true, saldoURL: '', tiemposServidor: false, fondo: '', vehiculosFiesta: false, avisarVersion: true,
@@ -1150,6 +1150,27 @@ setTimeout(() => actualizaciones.revisarSola(), 4000);
 setTimeout(() => { actualizador.limpiar(); novedades.alArrancar().catch(() => null); }, 2500);
 // Android suele dejar la app abierta en segundo plano: se mira también al volver a ella, no solo al arrancarla
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => actualizaciones.revisarSola(), 1500); });
+
+/* Datos por internet (www/ota.js): horarios, paradas y recorridos nuevos se bajan solos; se usan al abrir la app.
+   Si la app está en Favoritas (sin nada a medias) y hay datos nuevos descargados, se reinicia sola una vez para usarlos. */
+const datosNet = {
+  fecha: (iso) => new Date(iso).toLocaleDateString('es-ES'),
+  async mirar(forzar = false) {
+    const o = window.BUSSEV_OTA; if (!o) return null;
+    const r = await o.actualizar({ forzar }).catch(() => null);
+    this.aplicarSiToca();
+    return r;
+  },
+  aplicarSiToca() {
+    const o = window.BUSSEV_OTA;
+    if (!o?.pendiente() || settings.datosInternet === false) return;
+    if (!/^#?\/?(favoritas)?$/.test(location.hash)) return;
+    try { if (sessionStorage.getItem('bussev.ota.recargado')) return; sessionStorage.setItem('bussev.ota.recargado', '1'); } catch { return; }
+    location.reload();
+  },
+};
+setTimeout(() => datosNet.mirar(), 9000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => datosNet.mirar(), 3000); });
 
 /* Animación de carga: un autobús (o el vehículo de la fiesta) que avanza por una carretera */
 function cargandoHTML(texto = 'Cargando…', sub = '') {
@@ -3795,8 +3816,14 @@ views.ajustes = (el, cat) => {
           <p>${actualizaciones.version().fecha ? `Compilada el ${new Date(actualizaciones.version().fecha + 'T12:00').toLocaleDateString('es-ES')}. ` : ''}Paradas y recorridos oficiales de TUSSAM${dc ? `, válidos hasta el <b>${dc.toLocaleDateString('es-ES')}</b>` : ''}.</p></div></div>
         <div id="s-ver-res"></div>
         <button class="btn block btn-upd" type="button" id="s-ver">${ICON.actualizar}<span>Buscar actualización</span></button>
-        <p>Cada versión nueva lleva ya los horarios y recorridos oficiales más recientes (GitHub los descarga solo del Punto de Acceso Nacional de Transportes, y el día 1 de cada mes revisa si TUSSAM ha publicado otros). Se instala encima, sin perder nada.</p>
+        <p>Cada versión nueva lleva el código de la app y los datos de cuando se compiló (los datos nuevos llegan aparte, por internet: mira más abajo). Se instala encima, sin perder nada.</p>
         ${sw('avisarVersion', settings.avisarVersion, 'Avisarme si hay una versión nueva', 'Lo mira al abrir la app y cada vez que vuelves a ella.')}
+      </div>
+      <div class="set-group"><h3>Datos por internet</h3>
+        <p>Cada día GitHub mira si TUSSAM, Metro o Renfe han cambiado horarios, paradas o recorridos, y la app los baja sola, sin instalar nada. Se usan al abrir la app. ${window.BUSSEV_OTA?.usando() ? `Ahora usa los datos del <b>${esc(datosNet.fecha(window.BUSSEV_OTA.usando()))}</b>.` : 'Ahora usa los que lleva la app.'}</p>
+        ${sw('datosInternet', settings.datosInternet !== false, 'Bajar los datos por internet', 'Si lo apagas, la app solo usa los datos de la versión que tienes instalada.')}
+        <div class="btn-row"><button class="btn ghost" type="button" id="s-datos-ya">Buscar ahora</button></div>
+        <p class="help" id="s-datos-res">${esc(window.BUSSEV_OTA?.estado()?.texto || 'Aún no se ha mirado.')}</p>
       </div>
       <div class="set-group"><h3>Copia de seguridad</h3>
         <p>Guarda tus favoritas, tarjetas y ajustes en un archivo para no perderlos si cambias de móvil.</p>
@@ -3814,7 +3841,7 @@ views.ajustes = (el, cat) => {
           <li><b>CartoCiudad</b> y <b>Photon</b>: para encontrar calles y sitios en el buscador y en Cómo llegar.</li>
           <li><b>Open-Meteo</b>: el tiempo de Sevilla, solo si tienes encendido el Cielo de Sevilla.</li>
           <li><b>CityBikes</b>: las bicis de Sevici, solo si las activas.</li>
-          <li><b>GitHub</b>: para buscar e instalar las versiones nuevas.</li>
+          <li><b>GitHub</b>: para buscar e instalar las versiones nuevas y para bajar los horarios, paradas y recorridos nuevos. No se envía nada tuyo.</li>
           <li>Tu propio servidor del saldo, solo si lo configuras.</li>
         </ul>
         <p>No tiene anuncios ni seguimiento, y no envía a nadie tu ubicación ni tus viajes. Tus favoritas, tarjetas, viajes y medallas se guardan solo en este móvil (y en la copia de seguridad si la haces).</p>
@@ -3937,6 +3964,13 @@ views.ajustes = (el, cat) => {
       } catch (e) {
         box.innerHTML = `<div class="ver-res"><b>No se ha podido comprobar</b><span>${esc(e.name === 'AbortError' ? 'GitHub está tardando demasiado.' : (e.message || 'Revisa la conexión.'))}</span></div>`;
       } finally { b.disabled = false; b.classList.remove('buscando'); }
+    };
+    if ($('#s-datos-ya', el)) $('#s-datos-ya', el).onclick = async () => {
+      const res = $('#s-datos-res', el), b = $('#s-datos-ya', el);
+      b.disabled = true; res.textContent = 'Mirando…';
+      const r = await datosNet.mirar(true);
+      b.disabled = false;
+      res.textContent = r || window.BUSSEV_OTA?.estado()?.texto || 'No se ha podido mirar.';
     };
     if ($('#s-saldo-save', el)) $('#s-saldo-save', el).onclick = () => {
       const v = $('#s-saldo-url', el).value.trim().replace(/\/+$/, '');

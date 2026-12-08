@@ -317,7 +317,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - **Tus datos**: **copia de seguridad** de favoritas, tarjetas, ajustes y Pasaporte en un archivo, para pasarlo a
   otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
 - **Actualizaciones**: busca, descarga e instala la versión nueva desde la propia app, y te enseña sus novedades:
-  también, cuando la actualización automática de los lunes trae datos nuevos de TUSSAM, **qué líneas cambian de
+  también, cuando la revisión diaria trae datos nuevos de TUSSAM, **qué líneas cambian de
   recorrido, de paradas o de horario** y **cuáles cambian de calle en el mapa**. Cada publicación en *Releases*
   lista además los cambios de esa versión, y los datos automáticos dicen qué han actualizado.
 
@@ -365,7 +365,7 @@ Para leer la tarjeta, el **NFC del móvil tiene que estar encendido**. Si está 
 **¿Es segura?**
 Sí. BusSev solo se conecta con las webs de TUSSAM, el mapa (OpenFreeMap / OpenStreetMap, y las fotos aéreas del
 IGN si eliges el mapa satélite), el buscador de direcciones (CartoCiudad y Photon), el tiempo de Sevilla para el
-cielo (Open-Meteo), los datos de Sevici (CityBikes) si los activas y GitHub para buscar actualizaciones. No tiene
+cielo (Open-Meteo), los datos de Sevici (CityBikes) si los activas y GitHub para buscar actualizaciones y bajar los horarios, paradas y recorridos nuevos (sin enviar nada tuyo; se puede apagar en Ajustes). No tiene
 anuncios ni rastreadores, no guarda tus datos en ningún servidor y todo se queda en tu móvil. No pide tu cuenta de TUSSAM.
 
 **¿Gasta mucha batería o datos?**
@@ -417,11 +417,27 @@ Los horarios oficiales de TUSSAM (GTFS) se descargan **solos** cada vez que GitH
 Solo se usan si el archivo está completo y es igual o más reciente que el que ya hay; si no, se queda el anterior
 y la compilación sigue. Los datos nuevos (y el trazado oficial) también se guardan en el repositorio.
 
-Además, **cada lunes** GitHub mira si TUSSAM, Metro o Renfe han publicado horarios o recorridos nuevos (por ejemplo,
-cuando una línea cambia de recorrido) y, solo si los hay, compila una versión nueva por su cuenta. Si no hay nada
-nuevo no compila, así que no se llena *Releases* de copias. Las calles de OpenStreetMap se revisan una vez al mes.
-Estas revisiones se mantienen encendidas solas: GitHub apaga las tareas programadas tras 60 días sin actividad, y
-cada revisión las vuelve a encender.
+Además, **cada día** (workflow *Datos por internet*, `.github/workflows/datos.yml`) GitHub mira si TUSSAM, Metro o
+Renfe han publicado horarios o recorridos nuevos (por ejemplo, cuando una línea cambia de recorrido). Si los hay, los
+descarga, recalcula los recorridos por calle, pasa las comprobaciones automáticas y los guarda en el repositorio. Si
+alguna comprobación falla, no se publica nada. **No compila ninguna APK por esto**: la APK solo se compila cuando
+cambia el código de la app (al subir cambios o a mano), así que no hace falta instalar nada cada semana. Las calles
+de OpenStreetMap se revisan una vez al mes. Estas revisiones se mantienen encendidas solas: GitHub apaga las tareas
+programadas tras 60 días sin actividad, y cada revisión las vuelve a encender.
+
+#### Datos por internet
+Los datos nuevos se guardan, además, como **JSON** en la carpeta `datos/` del repositorio (`scripts/publicar_datos.mjs`
+los genera a partir de `www/`; `datos/manifest.json` dice de cuándo son y lleva la huella de cada archivo). La app
+(`www/ota.js`) mira ese manifiesto al abrirla y al volver a ella (como mucho cada 6 horas), baja lo que haya
+cambiado, comprueba la huella y que los datos tengan sentido, y los guarda en el móvil. Se usan la próxima vez que se
+abre la app (si está en Favoritas, se reinicia sola una vez para usarlos). Detalles:
+- Son datos, no código: la app no ejecuta nada de lo que baja.
+- Si algo falla (sin internet, archivo roto o recortado, sin espacio), se sigue con los datos que lleva la app.
+- Solo se usan si son más nuevos que los de la APK instalada (`datos` en `www/version.js`) y el formato coincide
+  (`FORMATO` en `www/ota.js` y en `scripts/publicar_datos.mjs`: súbelos a la vez si cambias cómo se guardan).
+- En **Ajustes → Datos y versión → Datos por internet** se puede apagar y buscar a mano; dice qué datos se usan.
+- Como el repositorio es privado, la app usa el mismo permiso de solo lectura (`ACTUALIZAR_TOKEN`) que para las
+  actualizaciones. Sin él no puede bajar los datos y usa los de la APK.
 
 > Los **tiempos en directo** no dependen de esto: salen de TUSSAM en el momento, así que un cambio de recorrido
 > se nota en los minutos desde el primer día. Lo que se actualiza con la revisión es el trazado en el mapa,
