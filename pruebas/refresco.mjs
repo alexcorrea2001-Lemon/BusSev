@@ -1,0 +1,30 @@
+// Ajustes → Actualizar los tiempos: se puede poner los segundos que quieras (de 10 s a 10 min)
+import assert from 'node:assert/strict';
+import { arrancar } from './humo.mjs';
+const a = await arrancar({ ls: { 'bussev.settings': { avisarVersion: false } } });
+const ev = (c) => a.w.eval(c);
+const aj = () => a.$('#view-ajustes');
+await a.ir('#ajustes-avisos', 600);
+assert.equal(aj().querySelector('#s-refresh-n'), null, 'con un valor de los de siempre no sale la casilla');
+const otro = [...aj().querySelectorAll('[data-set="refresh"]')].find((b) => b.dataset.v === 'otro');
+assert.ok(otro && otro.textContent.trim() === 'Otro', 'botón «Otro»');
+otro.click(); await a.espera(200);
+assert.ok(aj().querySelector('#s-refresh-n'), 'al pulsar «Otro» sale la casilla');
+const guarda = async (v) => { aj().querySelector('#s-refresh-n').value = v; aj().querySelector('#s-refresh-ok').click(); await a.espera(200); };
+await guarda('5');
+assert.equal(ev('settings.refresh'), 30, 'por debajo de 10 s no se guarda');
+await guarda('99999');
+assert.equal(ev('settings.refresh'), 30, 'por encima de 10 min tampoco');
+await guarda('45');
+assert.equal(ev('settings.refresh'), 45, 'se guarda');
+assert.equal(JSON.parse(a.w.localStorage.getItem('bussev.settings')).refresh, 45, 'y queda en el móvil');
+assert.equal([...aj().querySelectorAll('[data-set="refresh"]')].find((b) => b.dataset.v === 'otro').textContent.trim(), '45 s', 'el botón enseña el valor');
+assert.ok(aj().querySelector('#s-refresh-n'), 'con un valor propio la casilla sigue a la vista');
+assert.match(ev('refreshNote()'), /cada 45 s/);
+// Volver a uno de los de siempre
+[...aj().querySelectorAll('[data-set="refresh"]')].find((b) => b.dataset.v === '60').click(); await a.espera(200);
+assert.equal(ev('settings.refresh'), 60);
+assert.equal(aj().querySelector('#s-refresh-n'), null);
+assert.equal(a.errores.length, 0, a.errores.join('\n'));
+console.log('OK refresco personalizado');
+process.exit(0);

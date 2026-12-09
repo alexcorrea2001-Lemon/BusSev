@@ -1678,6 +1678,7 @@ function autoRefresh(fn, { min = 0 } = {}) {
   resumeHandlers.add(onResume); despertarHandlers.add(onDespertar);
   return () => { if (id) clearInterval(id); resumeHandlers.delete(onResume); despertarHandlers.delete(onDespertar); };
 }
+const REFRESH_MIN = 10, REFRESH_MAX = 600;   // segundos: lo que se puede elegir en «Actualizar los tiempos»
 const refreshNote = () => (!settings.refresh ? 'pulsa ⟳ para actualizar'
   : energia.bateria() && settings.refresh < 60 ? 'se actualiza cada minuto · 🔋 ahorro'
   : energia.datos() && settings.refresh < 45 ? 'se actualiza cada 45 s · ahorro de datos'
@@ -3807,7 +3808,9 @@ views.ajustes = (el, cat) => {
         <p>Ojo: al cambiarlo, Android quita BusSev de la pantalla de inicio y hay que volver a ponerlo (la app sigue en el cajón de aplicaciones). Es cosa de Android y no se puede evitar.</p></div>` : ''}`,
       favoritas: () => `<div class="set-group"><h3>Favoritas</h3>${sw('consejos', settings.consejos !== false, 'Consejos', 'De vez en cuando (como mucho uno al día) una tarjetita en Favoritas con algo que la app hace y quizá no sabes.')}${sw('favsAndar', settings.favsAndar !== false, 'Lo que tardas andando', 'En cada favorita, los minutos andando hasta ella (o «Estás aquí»). Usa la última ubicación del móvil, sin preguntar, y no sale de tu móvil.')}${sw('favsCerca', settings.favsCerca === true, 'La más cercana, arriba', 'Tus favoritas se ordenan solas según dónde estés: en casa sale primero «Casa» y en el trabajo, «Trabajo». Si una está en un grupo, sube el grupo entero. Usa la última ubicación del móvil, sin preguntar; si no la hay, se queda tu orden.')}</div>`,
       mapa: () => mapaAjustesHTML(),
-      avisos: () => `<div class="set-group"><h3>Actualizar los tiempos</h3>${segBtns('refresh', [[30, 'Cada 30 s'], [60, 'Cada minuto'], [0, 'Al pulsar ⟳']], settings.refresh)}
+      avisos: () => `<div class="set-group"><h3>Actualizar los tiempos</h3>${segBtns('refresh', [[30, 'Cada 30 s'], [60, 'Cada minuto'], [0, 'Al pulsar ⟳'], ['otro', ![30, 60, 0].includes(settings.refresh) ? `${settings.refresh} s` : 'Otro']], [30, 60, 0].includes(settings.refresh) && !ajAbiertos.has('refresh-otro') ? settings.refresh : 'otro')}
+        ${![30, 60, 0].includes(settings.refresh) || ajAbiertos.has('refresh-otro') ? `<div class="field" style="display:flex;align-items:center;gap:8px;margin-top:10px"><span>Cada</span><input id="s-refresh-n" class="mini-input" style="width:5em" type="number" inputmode="numeric" min="${REFRESH_MIN}" max="${REFRESH_MAX}" step="1" value="${settings.refresh || 30}" aria-label="Segundos entre cada actualización"><span>segundos</span><button class="btn ghost" type="button" id="s-refresh-ok">Guardar</button></div>
+        <p class="small muted">De ${REFRESH_MIN} s a ${REFRESH_MAX / 60} min. Por debajo de 30 s TUSSAM puede limitar las consultas y la batería y los datos se gastan antes.</p>` : ''}
         <p>Cuanto menos a menudo, menos batería y datos. Con la app en segundo plano nunca se actualiza, y si la dejas abierta sin tocarla va más despacio (cada 2 min, y pasado un cuarto de hora cada 5): en cuanto la tocas, se actualiza al momento.</p></div>
       <div class="set-group"><h3>Ahorro de batería</h3>${segBtns('ahorroBateria', [['auto', 'Automático'], ['siempre', 'Siempre'], ['nunca', 'Nunca']], settings.ahorroBateria || 'auto')}
         <p>${energia.bateria() ? `<b>🔋 Ahorrando ahora${energia.motivo() ? ` (${esc(energia.motivo())})` : ''}.</b> ` : ''}En automático se pone solo cuando el móvil está en ahorro de batería o le queda un 15 % o menos sin cargar. Los tiempos se piden como mucho cada minuto, el cielo de la barra y el brillo de la tarjeta al inclinarla se quedan quietos, y el widget y el GPS de los viajes gastan menos. El resto de animaciones siguen igual.</p></div>
@@ -3922,7 +3925,10 @@ views.ajustes = (el, cat) => {
     }
     $('.back-btn', el).onclick = goBack;
     el.querySelectorAll('[data-set]').forEach((b) => { b.onclick = () => {
-      const k = b.dataset.set; settings[k] = ['refresh', 'revisarCada', 'escalaTexto'].includes(k) ? Number(b.dataset.v) : b.dataset.v;
+      const k = b.dataset.set;
+      if (k === 'refresh' && b.dataset.v === 'otro') { ajAbiertos.add('refresh-otro'); render(); requestAnimationFrame(() => $('#s-refresh-n', el)?.focus()); return; }
+      if (k === 'refresh') ajAbiertos.delete('refresh-otro');
+      settings[k] = ['refresh', 'revisarCada', 'escalaTexto'].includes(k) ? Number(b.dataset.v) : b.dataset.v;
       if (k === 'theme' && FONDOS[settings.fondo] && (b.dataset.v === 'auto' || FONDOS[settings.fondo].base !== b.dataset.v)) settings.fondo = '';
       if (k === 'escalaTexto') settings.letraGrande = Number(b.dataset.v) > 1;
       saveSettings();
@@ -3932,6 +3938,15 @@ views.ajustes = (el, cat) => {
       if (k === 'avisosTussam' && b.dataset.v !== 'no' && isNative()) window.avisos?.permisoOk?.();
       render();
     }; });
+    if ($('#s-refresh-ok', el)) {
+      const guardar = () => {
+        const n = Math.round(Number($('#s-refresh-n', el).value));
+        if (!Number.isFinite(n) || n < REFRESH_MIN || n > REFRESH_MAX) { toast(`Pon un número entre ${REFRESH_MIN} y ${REFRESH_MAX} segundos`); return; }
+        settings.refresh = n; ajAbiertos.delete('refresh-otro'); saveSettings(); toast(n === 30 || n === 60 ? 'Guardado' : `Se actualizará cada ${n} s`); render();
+      };
+      $('#s-refresh-ok', el).onclick = guardar;
+      $('#s-refresh-n', el).onkeydown = (e) => { if (e.key === 'Enter') guardar(); };
+    }
     el.querySelectorAll('[data-rep-quitar]').forEach((b) => { b.onclick = async () => { await window.repetidos.quitar(Number(b.dataset.repQuitar)); toast('Aviso quitado'); render(); }; });
     el.querySelectorAll('[data-sw]').forEach((b) => { b.onchange = () => {
       settings[b.dataset.sw] = b.checked;

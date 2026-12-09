@@ -40,7 +40,7 @@ cuánto saldo tiene tu tarjeta y los avisos de desvíos y obras. Es gratis, no t
 ### ⭐ Favoritas
 Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada autobús.
 - **Tiempos en directo** de cada línea, con el siguiente autobús y a qué distancia va. Se actualizan solos (cada
-  30 s, 1 min… o solo al tocar ⟳, a tu elección) y dejan de pedirse cuando no miras la pantalla.
+  30 s, 1 min, los segundos que tú pongas (de 10 s a 10 min)… o solo al tocar ⟳, a tu elección) y dejan de pedirse cuando no miras la pantalla.
 - Ordénalas como quieras (ves al momento en qué puesto queda la parada) y **agrúpalas** por títulos («Casa», «Trabajo»…).
 - **La más cercana, arriba** (opcional, en Ajustes): se ordenan solas según dónde estés; en casa sale primero «Casa»
   y en el trabajo, «Trabajo». Usa la última ubicación del móvil, sin preguntar.
