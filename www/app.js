@@ -1220,7 +1220,7 @@ function groupArrivals(tiempos) {
   for (const x of out) x.buses.sort((a, b) => a.tiempo_minutos - b.tiempo_minutos);
   return out.sort((a, b) => a.buses[0].tiempo_minutos - b.buses[0].tiempo_minutos);
 }
-const minutesHTML = (m) => (m <= 0 ? '<span class="t-now">Llegando</span>' : `<span class="t-main">${m}<small>min</small></span>`);
+const minutesHTML = (m, acaba = false) => (acaba ? '<span class="t-now">Acaba de llegar</span>' : m <= 0 ? '<span class="t-now">Llegando</span>' : `<span class="t-main">${m}<small>min</small></span>`);
 const ARR_IC = {
   campana: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   sensor: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.5 8.5v7M19.5 8.5v7"/></svg>',
@@ -1272,6 +1272,28 @@ function vacioHTML({ status = 'ok', codigo = null, elegidas = [], otros = [], de
   }
   return fila('reloj', 'Aún no hay ninguno en camino', 'Ahora mismo no hay autobuses previstos en esta parada');
 }
+/* TUSSAM quita de la lista al autobús en cuanto llega a la parada. Si lo vimos «llegando» y desaparece, se deja
+   un minuto como «Acaba de llegar» (en la lista y en el mapa) para que no parezca que el siguiente es el que está parado.
+   Solo con el id del vehículo: sin él no se sabe si el que falta es ese o es otro de la misma línea. */
+const recienLlegados = new Map();   // parada -> (vehículo -> último tiempo visto «llegando»)
+const ACABA_MS = 60_000;
+function conRecienLlegados(codigo, tiempos, ahora = Date.now()) {
+  const mem = recienLlegados.get(codigo) || new Map();
+  recienLlegados.set(codigo, mem);
+  const lista = tiempos || [];
+  const presentes = new Set(lista.filter((t) => t.vehiculo != null).map((t) => String(t.vehiculo)));
+  for (const t of lista) {
+    if (t.vehiculo == null || t.acaba) continue;
+    if (t.tiempo_minutos <= 0) mem.set(String(t.vehiculo), { t, en: ahora }); else mem.delete(String(t.vehiculo));
+  }
+  const extra = [];
+  for (const [v, m] of [...mem]) {
+    if (presentes.has(v)) continue;
+    if (ahora - m.en > ACABA_MS) { mem.delete(v); continue; }
+    extra.push({ ...m.t, tiempo_minutos: 0, segundos: 0, distancia_metros: 0, acaba: true });
+  }
+  return extra.length ? [...extra, ...lista] : lista;
+}
 function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, otros = [], elegidas = [], detalle = false, campana = false } = {}) {
   const groups = groupArrivals(tiempos);
   if (!groups.length) return `<div class="board-vacio">${vacioHTML({ status, codigo, elegidas, otros, detalle })}</div>`;
@@ -1282,12 +1304,12 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     //    parado en cabecera; no mostramos la distancia para que no parezca un error ("a 10 m · 6 min").
     const distIncoherente = first.distancia_metros != null && first.distancia_metros < 50 && first.tiempo_minutos >= 3;
     const sub = (!first.distancia_metros || distIncoherente) ? '' : `a ${fmtDist(first.distancia_metros)}`;
-    const label = `Línea ${g.linea} hacia ${g.destino}: ${first.tiempo_minutos <= 0 ? 'llegando' : first.tiempo_minutos + ' minutos'}${next ? `, el siguiente en ${next.tiempo_minutos} minutos` : ''}`;
-    const av = codigo ? ` data-av="${esc(JSON.stringify([codigo, g.linea, g.destino, first.tiempo_minutos, safeColor(g.color, '#555555')]))}" role="button" tabindex="0"` : '';
+    const label = `Línea ${g.linea} hacia ${g.destino}: ${first.acaba ? 'acaba de llegar' : first.tiempo_minutos <= 0 ? 'llegando' : first.tiempo_minutos + ' minutos'}${next ? `, el siguiente en ${next.tiempo_minutos} minutos` : ''}`;
+    const av = codigo && !first.acaba ? ` data-av="${esc(JSON.stringify([codigo, g.linea, g.destino, first.tiempo_minutos, safeColor(g.color, '#555555')]))}" role="button" tabindex="0"` : '';
     const conAviso = codigo && window.avisos?.find?.(codigo, g.linea, g.destino);
     const conSensor = codigo && window.sensorBus?.es?.(codigo, g.linea, g.destino);
     // Campana: encendida si ya hay aviso; en las favoritas sale siempre, para ponerlo de un toque
-    const bell = conAviso ? `<span class="bell on" title="Aviso activo">${ARR_IC.campana}</span>` : (fav || campana) && codigo && !conSensor ? `<span class="bell" title="Poner aviso de llegada">${ARR_IC.campana}</span>` : '';
+    const bell = first.acaba ? '' : conAviso ? `<span class="bell on" title="Aviso activo">${ARR_IC.campana}</span>` : (fav || campana) && codigo && !conSensor ? `<span class="bell" title="Poner aviso de llegada">${ARR_IC.campana}</span>` : '';
     const vib = conSensor ? `<span class="bell on sensor-mk" title="Modo sensor activo">${ARR_IC.sensor}</span>` : '';
     // Barrita que se llena según se acerca (llena = llegando; vacía = a 20 min o más)
     const lleno = Math.round(Math.max(0.05, Math.min(1, 1 - first.tiempo_minutos / 20)) * 100);
@@ -1295,7 +1317,7 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     return `<li class="arr${codigo ? ' tappable' : ''}" aria-label="${esc(label)}${codigo ? '. Toca para crear un aviso de llegada' : ''}"${av}>
       ${badge(g.linea, g.color)}
       <div class="arr-dest"><b>${esc(limpiaDestino(g.destino) || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-      <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
+      <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos, first.acaba)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
     </li>`;
   }).join('');
   const more = groups.length > limit ? `<div class="board-empty">y ${groups.length - limit} más…</div>` : '';
@@ -2112,7 +2134,7 @@ async function estimateBuses(codigo, tiempos) {
     const w = locateOnShape(shape, k, t.distancia_metros);
     if (w.fuera) continue;
     seen.add(key);
-    out.push({ linea: t.linea, color: t.color || linea.color, destino: t.destino, min: t.tiempo_minutos, dist: t.distancia_metros, vehiculo: t.vehiculo, shape, k, ...w });
+    out.push({ linea: t.linea, color: t.color || linea.color, destino: t.destino, min: t.tiempo_minutos, dist: t.distancia_metros, vehiculo: t.vehiculo, acaba: !!t.acaba, shape, k, ...w });
     if (out.length >= 8) break;
   }
   return out;
@@ -2196,7 +2218,7 @@ async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado) 
   alAvanzar?.([...best.values()]);
   return { buses: [...best.values()], ok, total: ks.length, limited, porCalle: shape.porCalle };
 }
-const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? (b.min <= 0 ? `Llegando a ${esc(b.hacia)}` : `Dentro de ${b.min} min llega a ${esc(b.hacia)}`) : `${b.min <= 0 ? 'Llegando' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}`}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
+const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? (b.acaba ? `Acaba de llegar a ${esc(b.hacia)}` : b.min <= 0 ? `Llegando a ${esc(b.hacia)}` : `Dentro de ${b.min} min llega a ${esc(b.hacia)}`) : (b.acaba ? 'Acaba de llegar a la parada' : `${b.min <= 0 ? 'Llegando' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}`)}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
 
 /* ---------- Desvíos en el mapa de una línea ----------
    Con el texto del aviso (window.avisosTussam.desvioDeLinea) se buscan, entre las paradas de este sentido, las
@@ -3420,8 +3442,9 @@ views.parada = (el, codigo) => {
   async function pintar(d, rapido = false) {
     const status = d.upstream_status || 'ok';
     const elegidas = lineasParada.get(codigo);
-    const tiempos = elegidas.length ? filtrarLineas(d.tiempos, { lineas: elegidas }) : (d.tiempos || []);
-    const otros = elegidas.length ? (d.tiempos || []).filter((t) => !tiempos.includes(t)) : [];
+    const todos = status === 'ok' ? conRecienLlegados(codigo, d.tiempos) : (d.tiempos || []);   // con TUSSAM caído no se inventa nada
+    const tiempos = elegidas.length ? filtrarLineas(todos, { lineas: elegidas }) : todos;
+    const otros = elegidas.length ? todos.filter((t) => !tiempos.includes(t)) : [];
     setHTML($('#p-board', el), `${boardHTML(tiempos, status, { codigo, elegidas, otros, detalle: true, campana: true })}
         <div class="meta-row" style="padding-top:10px;border-top:1px solid var(--line)">${status === 'ok' ? freshnessPill(d) : `<span class="pill stale">TUSSAM no responde${d.motivo ? `: ${esc(d.motivo)}` : ''}</span>`}<span>Actualizado <span class="p-hora"></span></span>${settings.voz ? `<button class="link-btn" type="button" data-speak="${esc(codigo)}">🔊 Escuchar</button>` : ''}</div>`);
       const hora = $('#p-board .p-hora', el); if (hora) hora.textContent = fmtClock(d.__at);

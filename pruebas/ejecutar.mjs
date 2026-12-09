@@ -26,6 +26,7 @@ const PRUEBAS = [
   ['Avisos de TUSSAM en las paradas', 'node', ['avisos_parada.mjs']],
   ['Avisos configurables y scroll al volver', 'node', ['ajustes_avisos.mjs']],
   ['Horario por parada, Cómo llegar y avisos de viaje', 'node', ['viaje.mjs']],
+  ['«Acaba de llegar» (autobús que desaparece al llegar)', 'node', ['acaba.mjs']],
   ['Personalizar favoritas, tarjetas y parada', 'node', ['personalizar.mjs']],
   ['Tu año en BusSev (resumen e historias)', 'node', ['anio.mjs']],
   ['Acabados de la tarjeta (holográfico, purpurina, girar)', 'node', ['acabados.mjs']],

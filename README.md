@@ -73,6 +73,8 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **Minutos** que le faltan a cada línea. El **filtro son los propios números de línea**, con su color, dentro de
   la tarjeta: toca uno y los demás se apagan. Abajo, el indicador **En directo**.
 - Si TUSSAM no da tiempos, te enseña los **próximos según el horario oficial**.
+- TUSSAM quita al autobús de la lista cuando llega a la parada. Si lo veías «Llegando» y desaparece, sale un minuto
+  como **«Acaba de llegar»** (en la lista y en el mapa), para que no parezca que el siguiente es el que está parado.
 - **Horario en esta parada**: todos los pasos del día de cada línea, según el horario oficial (GTFS).
 - **Mapa** con la parada, los autobuses que vienen y el camino que les queda (también en pantalla completa).
 - Avisos de TUSSAM que afectan a la parada y si es **accesible** para silla de ruedas (♿).
