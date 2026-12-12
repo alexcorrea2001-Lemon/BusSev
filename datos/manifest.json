@@ -1,25 +1,25 @@
 {
  "formato": 1,
- "generado": "2026-12-12T18:38:53.010Z",
+ "generado": "2026-12-12T20:34:55.482Z",
  "archivos": {
   "data": {
-   "huella": "b8970095110abbf4",
-   "bytes": 308151
+   "huella": "51596af55f757de1",
+   "bytes": 307993
   },
   "recorridos": {
-   "huella": "7ad81e4c5e4ffdca",
-   "bytes": 132436
+   "huella": "554640272395b25f",
+   "bytes": 131469
   },
   "horarios": {
-   "huella": "a409f8ad0148f695",
-   "bytes": 98626
+   "huella": "2daf0011e1c59772",
+   "bytes": 97742
   },
   "metro": {
    "huella": "00b72bd093f8655f",
    "bytes": 6258
   },
   "cercanias": {
-   "huella": "365c245f7df68229",
+   "huella": "0902eee5fa1e486c",
    "bytes": 8402
   }
  }
