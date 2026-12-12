@@ -159,6 +159,18 @@ function horasHoy(l, sentido = 1, d = new Date()) {
   const ini = sentido === 2 ? l?.hora_inicio_vuelta : l?.hora_inicio_ida, fin = sentido === 2 ? l?.hora_fin_vuelta : l?.hora_fin_ida;
   return { ini, fin, tipo: 'lab' };
 }
+/* Primer y último bus de hoy de TODA la línea (los dos sentidos): no tienen por qué acabar a la vez (la 60 deja de
+   salir de un extremo a las 21:08 y del otro a las 22:00). Lo que sale de madrugada (antes de las 4) cuenta como tarde. */
+function horasLinea(l, d = new Date()) {
+  const hs = [1, 2].map((n) => horasHoy(l, n, d));
+  const ok = hs.filter((h) => h.ini && h.fin);
+  if (!ok.length) return hs.find((h) => h.noHoy) || hs[0];
+  const noche = ok.find((h) => textoUltimo(h)?.todaNoche);
+  if (noche) return noche;
+  const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const tarde = (t) => (m(t) < 240 ? m(t) + 1440 : m(t));
+  return { ini: ok.map((h) => h.ini).sort((a, b) => m(a) - m(b))[0], fin: ok.map((h) => h.fin).sort((a, b) => tarde(b) - tarde(a))[0], tipo: ok[0].tipo };
+}
 /* Cómo decir el último autobús: si pasa de medianoche y casi enlaza con el primero del día siguiente, es que
    circula toda la noche (la 29 los viernes y sábados); si pasa de la 1 de la madrugada, se dice «de madrugada». */
 function textoUltimo(h) {
@@ -2478,7 +2490,7 @@ function nocturnasHTML() {
   const ls = lineasNocturnas();
   if (!ls.length) return '';
   const rows = ls.map((l) => {
-    const fin = horasHoy(l, 1).fin || horasHoy(l, 2).fin;
+    const fin = horasLinea(l).fin;
     return `<a class="row" href="#linea-${esc(l.numero)}">${badge(l.numero, l.color)}<div class="row-main"><b>${esc(l.nombre)}</b><span>${fin ? `Último bus sobre las ${esc(fin)}` : 'Autobús nocturno'}</span></div>${ICON.chev}</a>`;
   }).join('');
   // Desplegable: cerrado de entrada; si lo abres se queda abierto aunque se repinte Favoritas
@@ -3102,7 +3114,7 @@ views.lineas = (el) => {
       const render = () => {
         const f = FAMILIAS.find((x) => x.id === fam) || FAMILIAS[0];
         const rows = lineas.filter(f.test).map((l) => `<a class="row" href="#linea-${esc(l.numero)}">${badge(l.numero, l.color)}
-            <div class="row-main"><b>${esc(l.nombre)}</b><span>${(() => { const h = horasHoy(l); return h.ini && h.fin ? (textoUltimo(h).todaNoche ? `Hoy circula toda la noche` : `Primer y último bus${NOMBRE_TIPO[h.tipo] ? ` (${NOMBRE_TIPO[h.tipo].toLowerCase()})` : ''}: ${esc(h.ini)}–${esc(h.fin)}`) : h.noHoy ? `Hoy no circula` : 'Consulta el recorrido'; })()}</span></div>${ICON.chev}</a>`).join('');
+            <div class="row-main"><b>${esc(l.nombre)}</b><span>${(() => { const h = horasLinea(l); return h.ini && h.fin ? (textoUltimo(h).todaNoche ? `Hoy circula toda la noche` : `Primer y último bus${NOMBRE_TIPO[h.tipo] ? ` (${NOMBRE_TIPO[h.tipo].toLowerCase()})` : ''}: ${esc(h.ini)}–${esc(h.fin)}`) : h.noHoy ? `Hoy no circula` : 'Consulta el recorrido'; })()}</span></div>${ICON.chev}</a>`).join('');
         el.innerHTML = `<div class="stack"><div class="page-head"><h1>Líneas</h1><p>Recorrido, horario y autobuses en directo.</p></div>
           <div class="filters desliza" role="group" aria-label="Tipo de línea">${FAMILIAS.map((x) => `<button class="chip" type="button" data-fam="${x.id}" aria-pressed="${x.id === fam}">${x.label}</button>`).join('')}</div>
           <div class="list lin-sep">${rows || '<div class="board-empty">No hay líneas en este grupo.</div>'}</div>

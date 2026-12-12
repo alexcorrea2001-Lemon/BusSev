@@ -30,6 +30,16 @@ assert.equal(ult('05:18', '02:00'), 'último 02:00 (de madrugada)');
 assert.equal(ult('06:00', '00:19'), 'último 00:19');
 assert.equal(ult('06:00', '23:30'), 'último 23:30');
 assert.equal(ult('00:15', '05:35'), 'último 05:35', 'búho');
+// La lista de líneas enseña la línea entera (los dos sentidos), no solo la ida: la 60 sale de un extremo hasta las 21:08 y del otro hasta las 22:00
+ev(`globalThis.L60 = { horario: { sab: [['09:00', '21:08'], ['09:26', '22:00']], lun: [['07:00', '21:03'], ['07:19', '22:00']] } }`);
+const hl = (dia) => ev(`(() => { const r = horasLinea(L60, new Date(2026, 11, ${dia}, 12)); return r.ini + ' ' + r.fin; })()`);
+assert.equal(hl(12), '09:00 22:00', 'sábado 12 de diciembre');
+assert.equal(hl(14), '07:00 22:00', 'lunes 14');
+ev(`globalThis.LM = { horario: { lun: [['06:00', '23:31'], ['06:12', '00:00']] } }`);
+assert.equal(ev(`(() => { const r = horasLinea(LM, new Date(2026, 11, 14, 12)); return r.ini + ' ' + r.fin; })()`), '06:00 00:00', 'las 00:00 son más tarde que las 23:31');
+ev(`globalThis.LN = { horario: { lun: [null, ['06:00', '22:10']] } }`);
+assert.equal(ev(`horasLinea(LN, new Date(2026, 11, 14, 12)).fin`), '22:10', 'si un sentido no circula, vale el otro');
+assert.equal(ev(`horasLinea({ horario: { sab: [['09:00', '21:00'], ['09:00', '21:00']] } }, new Date(2026, 11, 14, 12)).noHoy`), true, 'hoy no circula');
 assert.equal(a.errores.length, 0, a.errores.join('\n'));
 console.log('OK horas de hoy:', a.$('#l-horario').textContent);
 a.cerrar(); process.exit(0);
