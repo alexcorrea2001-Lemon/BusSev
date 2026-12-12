@@ -1,0 +1,11 @@
+{
+  "_nota": "Líneas cuyo recorrido ha cambiado en la calle ANTES de que TUSSAM actualice su GTFS (el archivo del Punto de Acceso Nacional). Mientras las paradas del GTFS no encajen con el trazado oficial nuevo (datos abiertos del Ayuntamiento, geojson/lineas.json), se usan las paradas de aquí; en cuanto el GTFS se ponga al día y encaje con el trazado, esta corrección se ignora sola. Con internet, la app además lee las paradas en vivo de TUSSAM.",
+  "39": {
+    "motivo": "Desde el 9-12-2026 la línea 39 cambia de trazado: conecta Hacienda San Antonio y Hacienda El Rosario con Torreblanca y Sevilla Este por las avenidas Pero Mingo y de la Aeronáutica, con terminal en la rotonda de la calle Carlinga (Ayuntamiento de Sevilla, 20-11-2026).",
+    "nombre": "Sevilla Este - San José Palmete",
+    "paradas": {
+      "1": ["1021", "464", "486", "88", "1088", "1085", "497", "628", "912", "712", "914"],
+      "2": ["914", "926", "75", "250", "1086", "606", "898", "488", "4013", "739", "820", "1025", "1021"]
+    }
+  }
+}

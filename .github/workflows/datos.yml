@@ -53,6 +53,12 @@ jobs:
         timeout-minutes: 6
         run: bash scripts/actualizar_cercanias.sh
 
+      # TUSSAM cambia el recorrido en la calle antes de actualizar su GTFS: hasta que lo haga se usan las paradas de
+      # scripts/correcciones_lineas.json (y se ignora solo en cuanto el GTFS encaje con el trazado oficial nuevo).
+      - name: Corregir líneas con recorrido nuevo
+        continue-on-error: true
+        run: node scripts/correcciones_lineas.mjs
+
       - name: ¿Han publicado datos nuevos?
         id: datos
         run: |
