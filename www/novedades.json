@@ -1,7 +1,7 @@
 {
- "id": "2026-09-28+r52e06c10",
+ "id": "2026-09-28",
  "desde": "2026-09-28",
- "fecha": "2026-12-12",
+ "fecha": "2026-12-13",
  "grupos": [
   {
    "t": "Líneas que cambian de nombre",
@@ -13,13 +13,6 @@
    "t": "Líneas que cambian de recorrido",
    "i": [
     "39: ahora para en José M. Javierre (Los Arcos) (452), Av. La Prensa (1046), Economia (1047), y 10 más; deja de parar en Avda. La Aeronautica (Flora Tristan) (1021), Av. La Aeronáutica (Andal. Residencial) (464), Aeronautica Av. (Edif.Helios) (820), y 1 más"
-   ]
-  },
-  {
-   "t": "Recorridos que cambian en el mapa",
-   "i": [
-    "39 hacia Pino Silvestre (S. Jose de Palmete): cambia de calle cerca de C. Ilustración (Fundación de Psicopediatría) (hasta 2420 m)",
-    "39 hacia Avda. La Aeronautica (Flora Tristan): cambia de calle cerca de Pino Silvestre (S. Jose de Palmete) (hasta 2990 m)"
    ]
   }
  ]
