@@ -30,6 +30,7 @@ const PRUEBAS = [
   ['Frecuencia de actualización personalizada', 'node', ['refresco.mjs']],
   ['«Acaba de llegar» (autobús que desaparece al llegar)', 'node', ['acaba.mjs']],
   ['Desvíos por obras en el mapa de la línea', 'node', ['desvio-trazado.mjs']],
+  ['Ajuste del trazado a las calles (sin cortes ni picos)', 'node', ['pegado.mjs']],
   ['Personalizar favoritas, tarjetas y parada', 'node', ['personalizar.mjs']],
   ['Tu año en BusSev (resumen e historias)', 'node', ['anio.mjs']],
   ['Acabados de la tarjeta (holográfico, purpurina, girar)', 'node', ['acabados.mjs']],

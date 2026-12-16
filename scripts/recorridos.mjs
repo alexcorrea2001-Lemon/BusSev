@@ -14,7 +14,7 @@ const OSRM = process.env.OSRM_URL || 'https://router.project-osrm.org';
 const ROOT = new URL('..', import.meta.url).pathname;
 const MAX_WAYPOINTS = 80;
 let MAX_AJUSTE = 10;          // el servidor público de OSRM solo encaja trazados de pocas paradas de una vez
-const VERSION_CALCULO = 13;   // 13: con un desvío (pocas paradas de en medio fuera del trazado oficial) manda el oficial, como la app de TUSSAM
+const VERSION_CALCULO = 14;   // 14: el ajuste a las calles de OSM se descarta si algún trozo se aparta más de 50 m del oficial (antes solo la mediana)
                               // 12: la línea empieza y acaba en la 1ª y la última parada; si el oficial nuevo se aparta de las paradas, se queda el dibujo anterior
                               // 11: trazado OFICIAL ajustado a las calles de OSM con la red guardada en la rama «calles-osm»
                               //     (10: oficial + OSRM /match; 9: oficial; 8: OSM solo-TUSSAM; 7: mediana; 6: shapes/OSM/OSRM)
@@ -283,7 +283,16 @@ export function pegadoAceptable(oficial, pegado, maxMediana = Number(process.env
     return mn;
   };
   const ds = oficial.map((p) => distSeg(p, pegado)).sort((a, b) => a - b);
-  return (ds[ds.length >> 1] || 0) <= maxMediana;
+  if ((ds[ds.length >> 1] || 0) > maxMediana) return false;
+  // Además, NINGÚN trozo del oficial puede quedar lejos: si una calle del recorrido no está en OpenStreetMap (o no
+  // vale para el bus), el ajuste la corta en recta y hace picos raros. Con la mediana sola eso pasaba (línea 13,
+  // desvío por Victoria Kent, diciembre de 2026: 85 m). Se mira también entre los puntos del oficial.
+  const maxDesvio = Number(process.env.PEGAR_MAX_DESVIO ?? 50);
+  for (let i = 0; i + 1 < oficial.length; i++) {
+    const a = oficial[i], b = oficial[i + 1];
+    for (const t of [0, 0.25, 0.5, 0.75]) if (distSeg([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], pegado) > maxDesvio) return false;
+  }
+  return distSeg(oficial[oficial.length - 1], pegado) <= maxDesvio;
 }
 
 /* La línea dibujada empieza justo en la 1ª parada y acaba justo en la última (sin el trocito de cabecera o de

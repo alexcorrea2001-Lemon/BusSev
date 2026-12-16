@@ -374,6 +374,9 @@ Para cada línea se usa, por orden:
 Si alguna parada de un extremo o de en medio cae lejos del trazado oficial (porque el dato va por una calle paralela),
 ese tramo concreto se enlaza siguiendo las calles con OSRM, con línea recta solo como último respaldo. Así ninguna
 parada queda suelta y nada se dibuja por encima de las casas.
+El trazado oficial se ajusta además a la calzada de OpenStreetMap (rama `calles-osm`); si en algún trozo ese ajuste
+se aparta más de 50 m del oficial (una calle que falta en OSM, como Victoria Kent en el desvío de la 13), se descarta y
+se dibuja el oficial tal cual, que es lo que enseña la app de TUSSAM.
 
 **Desvíos temporales (obras):** ni el GTFS ni el trazado del Ayuntamiento los traen, así que el mapa no se arregla
 compilando. Lo hace la app al abrir una línea: si TUSSAM da hoy una parada que no estaba en el recorrido guardado y cae
