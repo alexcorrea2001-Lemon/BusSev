@@ -165,6 +165,8 @@ En la barra de arriba, en cualquier pantalla, busca **por número de poste**, **
 - **Desvíos dibujados**: si una línea tiene un desvío por obras o un evento, en su mapa sale el **tramo que no hace**
   en rojo, sus **paradas sin servicio** tachadas (también en la lista) y la **parada provisional** (P naranja). Se lee
   del aviso de TUSSAM; si el aviso no dice qué paradas son, la línea sale discontinua con el enlace al aviso.
+  Si se sabe por dónde va ahora (la parada provisional del aviso, o una parada nueva que da TUSSAM en directo), el
+  **camino nuevo** se dibuja por las calles: en naranja con el aviso, o como parte de la línea con las paradas en directo.
 
 <p align="center"><img src="docs/capturas/desvio.jpg" alt="Desvío dibujado en el mapa de una línea" width="260"></p>
 
@@ -334,7 +336,8 @@ Para leer la tarjeta, el **NFC del móvil tiene que estar encendido**. Si está 
 **¿Es segura?**
 Sí. BusSev solo se conecta con las webs de TUSSAM, el mapa (OpenFreeMap / OpenStreetMap, y las fotos aéreas del
 IGN si eliges el mapa satélite), el buscador de direcciones (CartoCiudad y Photon), el tiempo de Sevilla para el
-cielo (Open-Meteo), los datos de Sevici (CityBikes) si los activas y GitHub para buscar actualizaciones y bajar los horarios, paradas y recorridos nuevos (sin enviar nada tuyo; se puede apagar en Ajustes). No tiene
+cielo (Open-Meteo), los datos de Sevici (CityBikes) si los activas, OSRM para dibujar por las calles el tramo de un desvío
+(solo se le mandan las coordenadas de las paradas, nunca dónde estás) y GitHub para buscar actualizaciones y bajar los horarios, paradas y recorridos nuevos (sin enviar nada tuyo; se puede apagar en Ajustes). No tiene
 anuncios ni rastreadores, no guarda tus datos en ningún servidor y todo se queda en tu móvil. No pide tu cuenta de TUSSAM.
 
 **¿Gasta mucha batería o datos?**
@@ -371,6 +374,12 @@ Para cada línea se usa, por orden:
 Si alguna parada de un extremo o de en medio cae lejos del trazado oficial (porque el dato va por una calle paralela),
 ese tramo concreto se enlaza siguiendo las calles con OSRM, con línea recta solo como último respaldo. Así ninguna
 parada queda suelta y nada se dibuja por encima de las casas.
+
+**Desvíos temporales (obras):** ni el GTFS ni el trazado del Ayuntamiento los traen, así que el mapa no se arregla
+compilando. Lo hace la app al abrir una línea: si TUSSAM da hoy una parada que no estaba en el recorrido guardado y cae
+a más de 80 m del trazado, ese tramo se vuelve a dibujar pasando por ella (primero en recta y, al momento, por las calles
+con OSRM; se guarda 30 días en el móvil). Lo mismo con la parada provisional de un aviso. Las paradas que ya estaban en el
+recorrido guardado no cuentan, aunque estén lejos. Si un desvío cambia las calles pero no las paradas, no se puede saber.
 
 **Se actualiza solo:** `scripts/actualizar_datos.sh` descarga en cada compilación el trazado oficial más reciente del
 portal de datos abiertos. Si TUSSAM cambia el recorrido de una línea, la siguiente compilación lo coge solo; si el portal

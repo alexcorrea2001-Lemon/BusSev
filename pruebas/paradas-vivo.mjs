@@ -70,8 +70,11 @@ const i0 = src.indexOf('function getShape(');
 assert.ok(i0 > 0, 'no está getShape en app.js');
 let d = 0, j = src.indexOf('{', i0);
 for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) { j = k + 1; break; } }
-const cx = { window: { BUSSEV_RECORRIDOS: REC }, cache: { shapes: new Map() }, haversine: (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 88700) };
-vm.runInNewContext(src.slice(i0, j) + '\nthis.getShape = getShape;', cx);
+const cx = { window: { BUSSEV_RECORRIDOS: REC, BUSSEV_DATA: D }, navigator: { onLine: false }, cache: { shapes: new Map() }, haversine: (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 88700) };
+// getShape y lo que usa para los desvíos (desde «const OSRM_URL»)
+const i1 = src.indexOf('const OSRM_URL');
+assert.ok(i1 > 0 && i1 < i0, 'no está el bloque de desvíos antes de getShape');
+vm.runInNewContext(src.slice(i1, j) + '\nthis.getShape = getShape;', cx);
 const dist = (stops, vivo) => {
   const sh = cx.getShape('10', 1, stops, vivo);
   return stops.map((s, k) => cx.haversine([s.latitud, s.longitud], sh.pts[sh.idx[k]]));

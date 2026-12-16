@@ -910,19 +910,111 @@ function getRuta(numero) {
 getParadas().catch(() => null);
 getLineas().catch(() => null);
 
+/* ---------- Tramos de desvío por calle ----------
+   Los recorridos guardados (GTFS y trazado del Ayuntamiento) no traen los desvíos temporales por obras. Cuando TUSSAM
+   da hoy una parada que no está en el recorrido guardado y cae lejos de su trazado (o un aviso dice dónde está la
+   provisional), ese tramo se vuelve a dibujar pasando por ella: primero en recta y, en cuanto llega, por las calles
+   (OSRM, rutas de OpenStreetMap; solo se envían las coordenadas de las paradas). Se guarda 30 días en el móvil. */
+const OSRM_URL = 'https://router.project-osrm.org';
+const FUERA_M = 80;           // a más de esto del trazado guardado, la parada no está en ese camino
+const CALLE_TTL = 30 * 86400_000;
+const caminosEnCurso = new Map();
+function distAPolilinea(p, pts) {
+  let mn = Infinity;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], kx = 111320 * Math.cos(a[0] * Math.PI / 180), ky = 110540;
+    const bx = (b[1] - a[1]) * kx, by = (b[0] - a[0]) * ky, px = (p[1] - a[1]) * kx, py = (p[0] - a[0]) * ky;
+    const L2 = bx * bx + by * by, t = L2 ? Math.max(0, Math.min(1, (px * bx + py * by) / L2)) : 0;
+    mn = Math.min(mn, Math.hypot(px - t * bx, py - t * by));
+  }
+  return pts.length === 1 ? haversine(p, pts[0]) : mn;
+}
+const largoDe = (pts) => { let d = 0; for (let i = 1; i < pts.length; i++) d += haversine(pts[i - 1], pts[i]); return d; };
+const claveCamino = (pts) => 'bussev.calle.' + pts.map((q) => `${q[0].toFixed(5)},${q[1].toFixed(5)}`).join(';');
+function caminoGuardado(pts) {
+  try { const v = JSON.parse(localStorage.getItem(claveCamino(pts)) || 'null'); return v && Date.now() - v.at < CALLE_TTL && Array.isArray(v.pts) ? v.pts : null; } catch { return null; }
+}
+/* Camino por calle que pasa por estos puntos [[lat, lon], …]. Devuelve una promesa con los puntos o null. */
+function pedirCamino(pts) {
+  const k = claveCamino(pts);
+  if (caminosEnCurso.has(k)) return caminosEnCurso.get(k);
+  const coords = pts.map((q) => `${q[1].toFixed(6)},${q[0].toFixed(6)}`).join(';');
+  const pr = fetch(`${OSRM_URL}/route/v1/driving/${coords}?overview=full&geometries=geojson`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      const c = j?.routes?.[0]?.geometry?.coordinates;
+      if (!Array.isArray(c) || c.length < 2) return null;
+      const out = c.map(([lo, la]) => [Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5]);
+      const recta = largoDe(pts);
+      if (largoDe(out) > Math.max(recta * 3, recta + 1500)) return null;   // un rodeo absurdo: mejor la recta
+      try { localStorage.setItem(k, JSON.stringify({ at: Date.now(), pts: out })); } catch { /* sin espacio */ }
+      return out;
+    })
+    .catch(() => null)
+    .finally(() => caminosEnCurso.delete(k));
+  caminosEnCurso.set(k, pr);
+  return pr;
+}
+/* Tramo que pasa por estos puntos: el guardado por calle si ya lo hay; si no, en recta y se pide por calle. */
+function tramoPor(puntos, pendientes) {
+  const g = caminoGuardado(puntos);
+  if (g) return g;
+  if (navigator.onLine !== false) pendientes.push(pedirCamino(puntos));
+  return puntos;
+}
+const pendienteDe = (pendientes) => (pendientes.length ? Promise.all(pendientes).then((r) => r.some(Boolean)) : null);
+/* Paradas guardadas de fábrica para una línea y sentido */
+const guardadasCache = new Map();
+function codigosGuardados(numero, sentido) {
+  const k = `${numero}|${sentido}`;
+  if (!guardadasCache.has(k)) guardadasCache.set(k, new Set((window.BUSSEV_DATA?.recorridos || []).filter((r) => String(r[1]) === String(numero) && String(r[2]) === String(sentido)).map((r) => String(r[0]))));
+  return guardadasCache.get(k);
+}
+/* Cambia en el trazado pts los tramos donde hay paradas nuevas fuera de él por un tramo que pasa por ellas */
+function coserDesvios(pts, stops, fuera, pendientes) {
+  const cerca = (p, desde) => { let best = -1, bd = Infinity; for (let j = desde; j < pts.length; j++) { const d = haversine([p.latitud, p.longitud], pts[j]); if (d < bd) { bd = d; best = j; } } return best; };
+  // Índice en el trazado de cada parada que sí está en él (siempre hacia delante)
+  const en = []; let desde = 0;
+  stops.forEach((p, i) => { if (!fuera[i]) { const j = cerca(p, desde); en[i] = j; if (j >= 0) desde = j; } });
+  const out = []; let cursor = 0, hay = false;
+  for (let i = 0; i < stops.length; i++) {
+    if (!fuera[i] || (i > 0 && fuera[i - 1])) continue;
+    let f = i; while (f + 1 < stops.length && fuera[f + 1]) f++;
+    const a = i > 0 ? en[i - 1] : -1, b = f + 1 < stops.length ? en[f + 1] : -1;
+    if ((a >= 0 && b >= 0 && b < a) || a < cursor && a >= 0) continue;
+    const via = stops.slice(i, f + 1).map((p) => [p.latitud, p.longitud]);
+    const puntos = [...(a >= 0 ? [pts[a]] : []), ...via, ...(b >= 0 ? [pts[b]] : [])];
+    const tramo = tramoPor(puntos, pendientes);
+    if (a >= 0) out.push(...pts.slice(cursor, a));
+    out.push(...tramo);
+    cursor = b >= 0 ? b + 1 : pts.length;
+    hay = true;
+  }
+  if (!hay) return pts;
+  out.push(...pts.slice(cursor));
+  return out;
+}
+
 /* Recorrido por calles (si está calculado) o en recta entre paradas. */
 function getShape(numero, sentido, stops, vivo = false) {
   const key = `${numero}|${sentido}`;
   vivo = vivo || stops.some((s) => s.vivo);   // paradas puestas al día con las de TUSSAM: no valen las posiciones guardadas
   const kc = vivo ? `${key}|v|${stops.map((s) => s.codigo).join(',')}` : key;
   if (cache.shapes.has(kc)) return cache.shapes.get(kc);
-  let pts, idx;
+  let pts, idx, desviado = false;
+  const pendientes = [];
   const r = window.BUSSEV_RECORRIDOS?.[key];
   const tieneTrazado = r && Array.isArray(r.d) && r.d.length >= 4;
   if (tieneTrazado) {
     // Siempre se usa la geometría real por calle si existe.
     pts = []; let la = 0, lo = 0;
     for (let i = 0; i + 1 < r.d.length; i += 2) { la += r.d[i]; lo += r.d[i + 1]; pts.push([la / 1e5, lo / 1e5]); }
+    // Desvío: TUSSAM da hoy paradas que no estaban y que no caen en el trazado guardado → ese tramo pasa por ellas
+    if (vivo) {
+      const guard = codigosGuardados(numero, sentido);
+      const fuera = stops.map((p) => !guard.has(String(p.codigo)) && distAPolilinea([p.latitud, p.longitud], pts) > FUERA_M);
+      if (fuera.some(Boolean)) { pts = coserDesvios(pts, stops, fuera, pendientes); desviado = true; }
+    }
     if (!vivo && Array.isArray(r.s) && r.s.length === stops.length) {
       idx = r.s;   // las paradas cuadran con las guardadas: se usan tal cual (con las paradas en vivo nunca: pueden ser otras aunque haya las mismas)
     } else {
@@ -950,7 +1042,9 @@ function getShape(numero, sentido, stops, vivo = false) {
   }
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + haversine(pts[i - 1], pts[i]));
-  const shape = { pts, idx, cum, porCalle: tieneTrazado };
+  const shape = { pts, idx, cum, porCalle: tieneTrazado, desviado };
+  // Cuando llegue el tramo por calle, se olvida esta versión (en recta) para que el siguiente dibujo lo use
+  shape.pendiente = pendienteDe(pendientes)?.then((ok) => { if (ok) cache.shapes.delete(kc); return ok; }) || null;
   cache.shapes.set(kc, shape);
   return shape;
 }
@@ -1976,6 +2070,8 @@ function addRouteLayers(bm) {
   bm.layer({ id: 'bs-route-stops', type: 'circle', source: 'bs-route-stops', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5.5], 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'color'], 'circle-stroke-width': 2.2 } });
   // Desvíos: el tramo que el autobús no hace (rojo discontinuo) y sus paradas sin servicio (grises con borde rojo)
   bm.layer({ id: 'bs-desvio', type: 'line', source: 'bs-desvio', layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': '#e53935', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8], 'line-dasharray': [1.2, 1] } });
+  // Por dónde va ahora (desvío con parada provisional): naranja, encima del tramo que ya no hace
+  bm.layer({ id: 'bs-desvio-nuevo', type: 'line', source: 'bs-desvio-nuevo', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fb8c00', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 16, 7] } });
   bm.layer({ id: 'bs-desvio-x', type: 'circle', source: 'bs-desvio-x', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8], 'circle-color': '#9e9e9e', 'circle-stroke-color': '#e53935', 'circle-stroke-width': 2.6 } });
   // Desplazamiento lateral (carril) que pone tramosConCarril SOLO donde varias líneas comparten calle: ahí se
   // dibujan pegadas una a otra, centradas sobre la calzada. Donde una línea va sola, carril 0 (encima de la calle).
@@ -2278,17 +2374,32 @@ async function calcularDesvio(l, stops) {
 }
 function dibujarDesvio(bm, stops, shape, dv, marcas) {
   marcas.forEach((m) => m.remove()); marcas.length = 0;
-  if (!dv || (!dv.idxs.length && !dv.prov.length)) { bm.source('bs-desvio', fc([])); bm.source('bs-desvio-x', fc([])); return; }
-  const tramos = [];
+  const token = (bm._desvioTok = (bm._desvioTok || 0) + 1);
+  if (!dv || (!dv.idxs.length && !dv.prov.length)) { bm.source('bs-desvio', fc([])); bm.source('bs-desvio-x', fc([])); bm.source('bs-desvio-nuevo', fc([])); return; }
+  const tramos = [], tramos0 = [];
   // Tramos seguidos de paradas anuladas: desde la parada de antes hasta la de después
   let ini = null;
   const cerrar = (fin) => {
     const a = shape.idx[Math.max(0, ini - 1)] ?? 0, b = shape.idx[Math.min(stops.length - 1, fin + 1)] ?? shape.pts.length - 1;
     const trozo = shape.pts.slice(Math.min(a, b), Math.max(a, b) + 1);
-    if (trozo.length >= 2) tramos.push(lineF(trozo, {}));
+    if (trozo.length >= 2) { tramos.push(lineF(trozo, {})); tramos0.push({ A: shape.pts[Math.min(a, b)], B: shape.pts[Math.max(a, b)], prov: [] }); }
   };
   dv.idxs.forEach((i, n) => { if (ini == null) ini = i; if (dv.idxs[n + 1] !== i + 1) { cerrar(i); ini = null; } });
   bm.source('bs-desvio', fc(tramos));
+  // Camino que hace ahora: de la parada de antes a la de después pasando por la provisional (la más cercana a cada tramo)
+  for (const p of dv.prov) {
+    let mejor = null, md = 2000;
+    for (const t of tramos0) { const d = Math.min(haversine(p.pos, t.A), haversine(p.pos, t.B)); if (d < md) { md = d; mejor = t; } }
+    mejor?.prov.push(p.pos);
+  }
+  const pendientes = [], nuevos = [];
+  for (const t of tramos0) {
+    if (!t.prov.length) continue;   // sin provisional no se sabe por dónde va: solo se marca lo que no hace
+    t.prov.sort((x, y) => haversine(t.A, x) - haversine(t.A, y));
+    nuevos.push(lineF(tramoPor([t.A, ...t.prov, t.B], pendientes), {}));
+  }
+  bm.source('bs-desvio-nuevo', fc(nuevos));
+  pendienteDe(pendientes)?.then((ok) => { if (ok && bm._desvioTok === token) dibujarDesvio(bm, stops, shape, dv, marcas); });
   bm.source('bs-desvio-x', fc(dv.idxs.map((i) => pointF(shape.pts[shape.idx[i]] || [stops[i].latitud, stops[i].longitud], { codigo: stops[i].codigo }))));
   for (const p of dv.prov) {
     const d = document.createElement('div'); d.className = 'desvio-prov'; d.textContent = 'P';
@@ -2314,6 +2425,8 @@ function lineController(bm, markers, { onStatus, onBuses } = {}) {
     markers.clear();
     bm.fit(shape.pts, { padding: { top: 120, bottom: 40, left: 30, right: 30 } });
     cur = { l, sentido, stops };
+    // Tramo de desvío en recta: cuando llegue por calle se vuelve a dibujar
+    shape.pendiente?.then((ok) => { if (ok && cur && cur.l.numero === l.numero && cur.sentido === sentido && cur.stops === stops) show(l, sentido, vivo); });
     // Las paradas guardadas en la app pueden estar anticuadas (desvíos, paradas nuevas): se piden a TUSSAM en segundo
     // plano y, si cambian, se vuelve a dibujar. Si falla o no es fiable, se queda lo que ya se ve.
     if (!vivo && !vivoPor.has(l.numero) && window.BusSevBackend?.recorridoVivo) {
