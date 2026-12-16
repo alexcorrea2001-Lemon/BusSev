@@ -1,5 +1,5 @@
 {
- "id": "2026-09-28+rbd6aa5e4",
+ "id": "2026-09-28",
  "desde": "2026-09-28",
  "fecha": "2026-12-16",
  "grupos": [
@@ -13,14 +13,6 @@
    "t": "Líneas que cambian de recorrido",
    "i": [
     "39: ahora para en José M. Javierre (Los Arcos) (452), Av. La Prensa (1046), Economia (1047), y 10 más; deja de parar en Avda. La Aeronautica (Flora Tristan) (1021), Av. La Aeronáutica (Andal. Residencial) (464), Aeronautica Av. (Edif.Helios) (820), y 1 más"
-   ]
-  },
-  {
-   "t": "Recorridos que cambian en el mapa",
-   "i": [
-    "13 hacia Luna (Paseo de Hiperion): cambia de calle cerca de La Barzola Av. (Pueblo Palestino) (hasta 490 m)",
-    "13 hacia Alameda de Hercules: cambia de calle cerca de Victoria Kent (hasta 270 m)",
-    "A1 hacia Estacion Prado A1: cambia de calle cerca de Victoria Kent (hasta 270 m)"
    ]
   }
  ]
