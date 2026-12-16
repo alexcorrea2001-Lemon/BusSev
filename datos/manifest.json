@@ -1,14 +1,14 @@
 {
  "formato": 1,
- "generado": "2026-12-15T23:32:12.616Z",
+ "generado": "2026-12-16T14:41:49.548Z",
  "archivos": {
   "data": {
    "huella": "51596af55f757de1",
    "bytes": 307993
   },
   "recorridos": {
-   "huella": "554640272395b25f",
-   "bytes": 131469
+   "huella": "63017822f61617c8",
+   "bytes": 131414
   },
   "horarios": {
    "huella": "2daf0011e1c59772",
@@ -19,8 +19,8 @@
    "bytes": 6258
   },
   "cercanias": {
-   "huella": "0012356a334aabea",
-   "bytes": 8150
+   "huella": "6f818b4fe35e7f55",
+   "bytes": 8155
   }
  }
 }
