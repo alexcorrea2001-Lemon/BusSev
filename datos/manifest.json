@@ -1,6 +1,6 @@
 {
  "formato": 1,
- "generado": "2026-12-17T10:14:13.713Z",
+ "generado": "2026-12-18T09:53:58.640Z",
  "archivos": {
   "data": {
    "huella": "51596af55f757de1",
@@ -19,8 +19,8 @@
    "bytes": 6258
   },
   "cercanias": {
-   "huella": "b3d5bc14bd82c0a6",
-   "bytes": 8141
+   "huella": "df04065fa99402ea",
+   "bytes": 8103
   }
  }
 }
