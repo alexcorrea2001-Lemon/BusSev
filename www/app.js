@@ -1013,7 +1013,9 @@ function getShape(numero, sentido, stops, vivo = false) {
     if (vivo) {
       const guard = codigosGuardados(numero, sentido);
       const fuera = stops.map((p) => !guard.has(String(p.codigo)) && distAPolilinea([p.latitud, p.longitud], pts) > FUERA_M);
-      if (fuera.some(Boolean)) { pts = coserDesvios(pts, stops, fuera, pendientes); desviado = true; }
+      // Un desvío son unas pocas paradas; si son muchas, los datos no cuadran (p. ej. sentidos cruzados) y no se cose nada
+      const nFuera = fuera.filter(Boolean).length;
+      if (nFuera && nFuera <= Math.max(3, stops.length * 0.25)) { pts = coserDesvios(pts, stops, fuera, pendientes); desviado = true; }
     }
     if (!vivo && Array.isArray(r.s) && r.s.length === stops.length) {
       idx = r.s;   // las paradas cuadran con las guardadas: se usan tal cual (con las paradas en vivo nunca: pueden ser otras aunque haya las mismas)

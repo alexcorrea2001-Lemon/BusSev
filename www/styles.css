@@ -1920,8 +1920,8 @@ html.oculta #fiesta-cielo .mono-via, html.oculta #fiesta-cielo .mono-tren { anim
 .fav-noche > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 700; font-size: 16px; }
 .fav-noche > summary::-webkit-details-marker { display: none; }
 .fav-noche > summary small { margin-left: auto; font-weight: 600; font-size: 13px; color: var(--muted); }
-.fav-noche > summary::after { content: ""; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s; flex: none; }
-.fav-noche[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+details.fav-noche > summary::after { content: ""; float: none; font-size: 0; line-height: 0; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-3px); transition: transform .2s; flex: none; }
+details.fav-noche[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
 .fav-noche[open] > summary { margin-bottom: 10px; }
 
 /* ================= v2.0.4 Tarjeta ================= */

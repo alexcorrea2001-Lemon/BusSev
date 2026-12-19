@@ -107,12 +107,26 @@
     for (const k of Object.keys(por)) por[k].sort((x, y) => x.orden - y.orden);
     const local0 = recorridoBase.get(numero) || [];
     const nom = (c) => (paradaByCode.get(c)?.nombre || c);
+    // Cada sentido se compara con el MISMO sentido guardado. TUSSAM numera algunos sentidos al revés que los horarios
+    // oficiales (el A1 nocturno): si sus sentidos se parecen más a los guardados cruzados, se les da la vuelta.
+    const guardS = (s) => new Set(local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo));
+    const parecido = (arr, set) => (arr?.length ? arr.filter((p) => set.has(p.codigo)).length / arr.length : 0);
+    let alReves = false;
+    if (local0.length && por[1] && por[2]) {
+      const g1 = guardS(1), g2 = guardS(2);
+      const recto = parecido(por[1], g1) + parecido(por[2], g2), cruzado = parecido(por[1], g2) + parecido(por[2], g1);
+      if (cruzado > recto) {
+        alReves = true;
+        const a = por[1], b = por[2];
+        por[1] = b.map((p) => ({ ...p, sentido: 1 })); por[2] = a.map((p) => ({ ...p, sentido: 2 }));
+      }
+    }
     const resumen = Object.keys(por).map((s) => {
       const vivas = por[s].map((p) => p.codigo), guard = local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo);
       const nuevas = vivas.filter((c) => !guard.includes(c)), fuera = guard.filter((c) => !vivas.includes(c));
       return `sentido ${s}: TUSSAM ${vivas.length} paradas, guardadas ${guard.length}${nuevas.length ? '; nuevas: ' + nuevas.map((c) => c + ' ' + nom(c)).join(', ') : ''}${fuera.length ? '; ya no están: ' + fuera.join(', ') : ''}${!nuevas.length && !fuera.length ? '; iguales' : ''}`;
     }).join(' | ');
-    anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${resumen}`);
+    anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${alReves ? 'TUSSAM da los sentidos al revés (se les da la vuelta) | ' : ''}${resumen}`);
     if (Object.values(por).some((arr) => arr.length < 2)) return null;
     // Una respuesta recortada (muchas menos paradas que las guardadas) no es fiable: mejor lo guardado
     for (const s of Object.keys(por)) {
@@ -120,9 +134,11 @@
       if (g >= 6 && por[s].length < g * 0.6) return null;
     }
     if (local0.length) {
-      const cods = new Set(local0.map((p) => p.codigo));
-      const comunes = live.filter((p) => cods.has(p.codigo)).length;
-      if (comunes < live.length * 0.5) return null;   // no se parece a lo guardado: no nos fiamos
+      // Cada sentido se tiene que parecer a SU sentido guardado (no vale con parecerse a la línea en conjunto)
+      for (const s of Object.keys(por)) {
+        const g = guardS(s);
+        if (g.size && parecido(por[s], g) < 0.5) return null;   // no se parece a lo guardado: no nos fiamos
+      }
     }
     return por;
   }

@@ -55,6 +55,11 @@ ev(`window.BUSSEV_DATA.recorridos.push(['9010', 'ZZ', 1, 9]); guardadasCache.cle
 const s4 = J(`getShape('ZZ', 1, ${vivo}, true)`);
 assert.ok(!s4.desviado, 'ya era de la línea: no es un desvío');
 
+// 4b) Muchas paradas nuevas lejos (sentidos cruzados, datos que no cuadran): no es un desvío, no se cose nada
+ev(`cache.shapes.clear(); ['9101','9102','9103','9104'].forEach((c, i) => { __st['N' + i] = { codigo: c, nombre: c, latitud: 37.41, longitud: -5.988 + i * 0.004 }; })`);
+const s4b = J(`getShape('ZZ', 1, ['A','N0','N1','N2','N3','E'].map((k) => ({ ...__st[k], vivo: true })), true)`);
+assert.ok(!s4b.desviado, 'demasiadas paradas fuera: no se dibujan rectas cruzadas');
+
 // 5) Aviso con parada suprimida (C) y provisional (X): se dibuja en naranja el camino nuevo por X
 ev(`window.__fuentes = {}; window.__bm = { source: (id, g) => { __fuentes[id] = g; } }`);
 const stops = `['A','B','C','D','E'].map((k) => __st[k])`;

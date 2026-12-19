@@ -23,6 +23,8 @@ const fetchSim = async (url) => {
   const s = Number(/sentido=(\d)/.exec(url)[1]);
   if (modo === 'raro') return ok({ result: [{ cosa: 1 }] });
   if (modo === 'otra') return ok({ result: ['963', '656', '23'].map(nodo) });   // no se parece a lo guardado
+  if (modo === 'alreves') return ok({ result: guardadas(s === 1 ? 2 : 1).map(nodo) });   // TUSSAM numera los sentidos al revés (A1)
+  if (modo === 'mezcla') return ok({ result: guardadas(2).map(nodo) });   // el mismo sentido en los dos: no cuadra
   return ok({ result: (s === 1 ? nuevas1 : guardadas(2)).map(nodo) });
 };
 const win = { BUSSEV_DATA: D, BUSSEV_TUSSAM: { clientId: 'a', clientSecret: 'b', user: 'u', pass: 'p' }, fetch: fetchSim, navigator: {} };
@@ -57,7 +59,17 @@ assert.ok(ruta.filter((p) => p.sentido === 1).every((p) => p.vivo), 'marcadas co
   assert.equal(llamadas, 0, 'sin peticiones al arrancar');
 }
 
-for (const m of ['caido', 'raro', 'otra']) {
+// TUSSAM da los sentidos cruzados (A1 nocturno, diciembre de 2026): se les da la vuelta, no se mezclan
+for (const k of Object.keys(store)) delete store[k];
+modo = 'alreves'; r = await B.recorridoVivo('10');
+assert.ok(r, 'sentidos al revés: se usan, dados la vuelta');
+assert.equal(r[1].map((p) => p.codigo).join(','), guardadas(1).join(','), 'el sentido 1 es el sentido 1 guardado');
+assert.equal(r[2].map((p) => p.codigo).join(','), guardadas(2).join(','));
+assert.ok(r[1].every((p) => p.sentido === 1) && r[2].every((p) => p.sentido === 2));
+assert.match(B.diagVivo, /al revés/);
+assert.equal((await B.get('/lineas/10/paradas')).filter((p) => p.sentido === 1).sort((a, b) => a.orden - b.orden).map((p) => p.codigo).join(','), guardadas(1).join(','), 'y así se aplica a la app');
+
+for (const m of ['caido', 'raro', 'otra', 'mezcla']) {
   for (const k of Object.keys(store)) delete store[k];
   modo = m; r = await B.recorridoVivo('10');
   assert.equal(r, null, `respuesta "${m}": no se usa (la app se queda con lo guardado)`);
