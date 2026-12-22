@@ -31,7 +31,7 @@ public class ViajePlugin extends Plugin {
     static void limpiarPasaporte(Context c) {
         try {
             c.getSharedPreferences(LlegadaReceiver.PREFS, Context.MODE_PRIVATE).edit()
-                    .remove("viajesPendientes").remove("auto").remove("latido").remove("autoEspera").remove("autoEsperaT").remove("previsto").apply();
+                    .remove("viajesPendientes").remove("auto").remove("latido").remove("autoEspera").remove("autoEsperaT").remove("previsto").remove("avisado").apply();
             if (Build.VERSION.SDK_INT >= 26) {
                 NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm != null) {

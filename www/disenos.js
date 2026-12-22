@@ -12,33 +12,13 @@ const rg = (id, cx, cy, r, stops) => `<radialGradient id="${id}" cx="${cx}" cy="
 // Velo oscuro a la izquierda: el texto siempre se lee, sea cual sea el dibujo
 const velo = (u, c = '#000', a = 0.38) => `${lg(u('v'), 1, 0, [[0, c, a], [0.55, c, a * 0.35], [1, c, 0]])}`;
 const veloRect = (u) => `<rect width="400" height="250" fill="url(#${u('v')})"/>`;
-const estrellas = (pts, c = '#fff') => pts.map(([x, y, r = 1]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity="${0.5 + (x % 5) / 10}"/>`).join('');
-// Guirnalda de farolillos de feria
-function farolillos(x0, x1, y0, caida, num, escala = 1) {
-  const cols = [['#fff', '#e11d48'], ['#e11d48', '#fff'], ['#16a34a', '#fff'], ['#facc15', '#e11d48']];
-  let s = `<path d="M${x0} ${y0} Q ${(x0 + x1) / 2} ${y0 + caida * 2} ${x1} ${y0}" stroke="#1f1b16" stroke-opacity=".55" stroke-width="1" fill="none"/>`;
-  for (let i = 0; i < num; i++) {
-    const t = (i + 0.5) / num, x = x0 + (x1 - x0) * t, y = y0 + caida * 4 * t * (1 - t) * 0.5 * 2 / 2 + caida * 2 * t * (1 - t);
-    const [f, p] = cols[i % 4];
-    s += `<g transform="translate(${x.toFixed(1)} ${(y + 2).toFixed(1)}) scale(${escala})"><rect x="-1.6" y="-1" width="3.2" height="3" fill="#2a2420"/>
-      <path d="M0 2c-8 0-9.5 6-9.5 10.5S-8 23 0 23s9.5-6 9.5-10.5S8 2 0 2z" fill="${f}"/>
-      <path d="M-9.4 9.5h18.8M-9.4 15.5h18.8" stroke="#000" stroke-opacity=".12" stroke-width="1"/>
-      <circle cx="-3.5" cy="7" r="1.5" fill="${p}"/><circle cx="3.5" cy="12.5" r="1.5" fill="${p}"/><circle cx="-2.5" cy="18" r="1.5" fill="${p}"/>
-      <rect x="-2" y="22.5" width="4" height="2.5" fill="#2a2420"/></g>`;
-  }
-  return s;
-}
-
 /* Estilo «tarjeta de lujo»: fondo con un dibujo ornamental muy suave y el monumento en trazo fino (dorado o crema),
    con un halo de luz detrás. Todos comparten el mismo estilo, como el azulejo. */
-const ORO = '#E9C77B', CREMA = '#F5E9D0';
+const ORO = '#E9C77B';
 const pat = (id, w, h, inner) => `<pattern id="${id}" patternUnits="userSpaceOnUse" width="${w}" height="${h}">${inner}</pattern>`;
 const trazo = (c, w, inner, op = 1) => `<g fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" opacity="${op}">${inner}</g>`;
-const arco = (x, y, w, h) => `<path d="M${x} ${y + h} V${y + w / 2} A${w / 2} ${w / 2} 0 0 1 ${x + w} ${y + w / 2} V${y + h}"/>`;
 const halo = (u, cx, cy, r, c = ORO, a = 0.22) => `${rg(u('h'), 0.5, 0.5, 0.5, [[0, c, a], [1, c, 0]])}<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${u('h')})"/>`;
 const base = (u, c1, c2, patron) => `<defs>${lg(u('c'), 1, 1, [[0, c1], [1, c2]])}${patron}</defs><rect width="400" height="250" fill="url(#${u('c')})"/><rect width="400" height="250" fill="url(#${u('p')})"/>`;
-const almenas = (x0, x1, y, h, w) => { let d = `M${x0} ${y}`; for (let x = x0; x + w <= x1 + 0.1; x += 2 * w) d += ` v${-h} h${w} v${h} h${Math.min(w, x1 - x - w)}`; return `<path d="${d}"/>`; };
-const lineas = (y0, n, x0, x1, paso, op) => Array.from({ length: n }, (_, i) => { const m = (x1 - x0) * (1 - i / (n + 1)) / 2, c = (x0 + x1) / 2; return `<path d="M${c - m} ${y0 + i * paso} H${c + m}" opacity="${op * (1 - i / n)}"/>`; }).join('');
 
 /* Estilo cartel (como los carteles de viaje de Sevilla): cielo azul, nubes crema, monumento en crema con
    detalles amarillos, y siluetas moradas de palmeras y naranjos delante. */
@@ -279,14 +259,6 @@ const farol = (x, y, s, k) => { const [f, p] = FAROL[k % 4];
 // Una cuerda con farolillos colgando (curva suave)
 const cuerda = (x0, x1, y0, caida, n, s, k0) => { let o = `<path d="M${x0} ${y0} Q${(x0 + x1) / 2} ${y0 + caida * 2} ${x1} ${y0}" stroke="#1d1712" stroke-opacity=".7" stroke-width="1.1" fill="none"/>`;
   for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = x0 + (x1 - x0) * t, y = y0 + 4 * caida * t * (1 - t); o += farol(x, y + 4 * s, s, k0 + i); } return o; };
-
-/* Feria: un cielo de farolillos (como el techo de farolillos del real), a la derecha */
-const feriaportada = arte((u) => `${base(u, '#1b2a5a', '#0a1230', pat(u('p'), 24, 24, `<circle cx="6" cy="6" r="2.4" fill="#fff" fill-opacity=".05"/><circle cx="18" cy="18" r="2.4" fill="#fff" fill-opacity=".05"/>`) + velo(u, '#050a1f', 0.55))}
-  ${halo(u, 310, 120, 170, '#ffcf80', 0.3)}
-  ${cuerda(212, 412, 30, 10, 6, 0.95, 0)}
-  ${cuerda(222, 418, 96, 12, 5, 1.1, 2)}
-  ${cuerda(232, 424, 166, 12, 4, 1.3, 1)}
-  ${veloRect(u)}`);
 
 /* Feria: la lona a rayas de la caseta con su volante y farolillos, como un panel (igual que el azulejo) */
 const feriacaseta = arte((u) => {

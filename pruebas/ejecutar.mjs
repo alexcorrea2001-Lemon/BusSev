@@ -32,6 +32,7 @@ const PRUEBAS = [
   ['Desvíos por obras en el mapa de la línea', 'node', ['desvio-trazado.mjs']],
   ['Línea con desvío o ruta nueva: lista, mapa y autobuses', 'node', ['linea-cambiada.mjs']],
   ['Actualizar pide tiempos nuevos', 'node', ['refresco-real.mjs']],
+  ['El color de la app se lee en las letras; tildes', 'node', ['legible.mjs']],
   ['Ajuste del trazado a las calles (sin cortes ni picos)', 'node', ['pegado.mjs']],
   ['Personalizar favoritas, tarjetas y parada', 'node', ['personalizar.mjs']],
   ['Tu año en BusSev (resumen e historias)', 'node', ['anio.mjs']],

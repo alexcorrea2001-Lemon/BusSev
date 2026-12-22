@@ -206,7 +206,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
                 RemoteViews v = base(context, piOpen, piRef);
                 v.setTextViewText(R.id.w_stop, stop[1]);
                 try {
-                    String tok = TussamTiempos.token(p);
+                    String tok = TussamTiempos.token(false);
                     if (tok == null) throw new Exception("sin token");
                     List<TussamTiempos.Llegada> list = filtrar(TussamTiempos.tiempos(stop[0], tok), stop[2]);
                     if (list == null || list.isEmpty()) {
@@ -288,7 +288,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
             public void run() {
                 RemoteViews v = baseVarias(context, piOpen, piRef);
                 String tok = null;
-                try { tok = TussamTiempos.token(p); } catch (Exception ignored) { }
+                try { tok = TussamTiempos.token(false); } catch (Exception ignored) { }
                 boolean algunError = false;
                 for (int r = 0; r < 3; r++) {
                     if (r >= n) { v.setViewVisibility(V_BOX[r], View.GONE); continue; }

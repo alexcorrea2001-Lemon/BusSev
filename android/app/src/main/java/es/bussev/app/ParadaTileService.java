@@ -1,6 +1,5 @@
 package es.bussev.app;
 
-import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -60,8 +59,7 @@ public class ParadaTileService extends TileService {
         new Thread(new Runnable() { public void run() {
             String titulo, sub = nombre;
             try {
-                SharedPreferences p = BusSevWidgetProvider.prefs(ParadaTileService.this);
-                String tok = TussamTiempos.token(p);
+                String tok = TussamTiempos.token(false);
                 if (tok == null) throw new Exception("sin token");
                 JSONArray la = f.optJSONArray("lineas");
                 List<TussamTiempos.Llegada> l = BusSevWidgetProvider.filtrar(TussamTiempos.tiempos(f.optString("codigo"), tok), la != null ? la.toString() : "[]");

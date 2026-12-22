@@ -7,7 +7,7 @@
 'use strict';
 (() => {
 
-const MIN = 60000, DIA = 86400000;
+const MIN = 60000;
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const pad = (n) => String(n).padStart(2, '0');
 const diaClave = (t) => { const d = new Date(t); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };

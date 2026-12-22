@@ -106,15 +106,6 @@ public class BajadaService extends Service implements LocationListener {
         return START_REDELIVER_INTENT;
     }
 
-    /* Distancia (m) de un punto al tramo entre dos paradas */
-    static double distSegmento(double[] a, double[] b, double lat, double lon) {
-        double k = Math.cos(Math.toRadians(lat)) * 111320.0, m = 110540.0;
-        double ax = (a[1] - lon) * k, ay = (a[0] - lat) * m, bx = (b[1] - lon) * k, by = (b[0] - lat) * m;
-        double dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
-        double t = L == 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L));
-        double px = ax + t * dx, py = ay + t * dy;
-        return Math.sqrt(px * px + py * py);
-    }
 
     static float dist(double[] a, double lat, double lon) {
         float[] r = new float[1];

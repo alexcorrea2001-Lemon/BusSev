@@ -1,7 +1,5 @@
 package es.bussev.app;
 
-import android.content.SharedPreferences;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -50,9 +48,6 @@ class TussamTiempos {
     // Token en memoria (TUSSAM los da para 5 minutos): se reutiliza mientras valga
     private static String tokenGuardado = null;
     private static long tokenHasta = 0;
-
-    /** Compatibilidad: antes las credenciales venían de la app; ahora van cifradas dentro de Android (Claves). */
-    static String token(SharedPreferences p) throws Exception { return token(false); }
 
     /** Pide un token a TUSSAM con las credenciales cifradas de Claves (nunca salen de aquí). */
     static synchronized String token(boolean nuevo) throws Exception {

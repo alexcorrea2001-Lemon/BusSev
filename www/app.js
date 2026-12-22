@@ -488,6 +488,21 @@ const darkMQ = matchMedia('(prefers-color-scheme: dark)');
    interruptor estuviera apagado, y no había forma de encenderlas. */
 const quieto = () => !!settings.menosAnimaciones;
 let resolvedTheme = 'dark';
+/* El color de la app, usado en LETRAS: si no se lee bien (los pasteles en modo claro), se oscurece o aclara lo justo */
+function acentoLegible(hex, fondos, oscuro) {
+  const rgb = (h) => { const x = safeColor(h, '#808080').slice(1), f = x.length === 3 ? x.replace(/./g, '$&$&') : x; return [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)); };
+  const lum = (c) => { const [r, g, b] = c.map((v) => { const k = v / 255; return k <= 0.03928 ? k / 12.92 : ((k + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contraste = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const fs = fondos.filter(Boolean).map(rgb), meta = oscuro ? 255 : 0;
+  let c = rgb(hex);
+  for (let i = 0; i < 24 && fs.some((f) => contraste(c, f) < 4.5); i++) c = c.map((v) => Math.round(v + (meta - v) * 0.08));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+/* Color propio de una favorita: el que eliges (--fc) y el mismo, legible, para su número (--fct) */
+let superficie = '#1c1d21';
+const mezcla20 = (hex) => { const n = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const a = n(hex), b = n(superficie); return '#' + a.map((v, i) => Math.round(v * 0.2 + b[i] * 0.8).toString(16).padStart(2, '0')).join(''); };
+const legibleEnTarjeta = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? acentoLegible(c, [superficie, mezcla20(c)], resolvedTheme === 'dark') : c);
+const estiloFc = (c) => `style="--fc:${c};--fct:${legibleEnTarjeta(c)}"`;
 function applyTheme() {
   if (!PALETTES.movil) { const cm = store.get('colorMovil', null); if (cm?.light && cm?.dark) PALETTES.movil = cm; }
   resolvedTheme = settings.theme === 'auto' ? (darkMQ.matches ? 'dark' : 'light') : settings.theme;
@@ -507,6 +522,9 @@ function applyTheme() {
   root.style.setProperty('--accent', pal[0]);
   root.style.setProperty('--accent-soft', pal[1]);
   root.style.setProperty('--on-accent', pal[2]);
+  const osc = resolvedTheme === 'dark';
+  superficie = F?.surface || (osc ? '#1c1d21' : '#ffffff');
+  root.style.setProperty('--accent-txt', acentoLegible(pal[0], [superficie, mezcla20(pal[0]), F?.bg || (osc ? '#111214' : '#f3f3f6'), pal[1]], osc));
   root.classList.toggle('a-letra', !!settings.letraGrande);
   if (settings.letra && settings.letra !== 'atkinson') root.dataset.letra = settings.letra; else delete root.dataset.letra;
   root.style.setProperty('--escala-texto', settings.escalaTexto || 1.22);
@@ -864,7 +882,10 @@ async function api(path, { timeout, prioridad, maxEdad } = {}) {
 const TILDES = { Fundacion: 'Fundación', Rocio: 'Rocío', Jeronimo: 'Jerónimo', Heliopolis: 'Heliópolis', Principes: 'Príncipes', Hercules: 'Hércules',
   Rio: 'Río', Leon: 'León', Estacion: 'Estación', Jose: 'José', Maria: 'María', Ramon: 'Ramón', Sebastian: 'Sebastián', Republica: 'República',
   Gomez: 'Gómez', Lopez: 'López', Sanchez: 'Sánchez', Fernandez: 'Fernández', Gonzalez: 'González', Rodriguez: 'Rodríguez', Jimenez: 'Jiménez',
-  Diaz: 'Díaz', Dominguez: 'Domínguez', Benitez: 'Benítez', Colon: 'Colón', Quimica: 'Química', Biologia: 'Biología' };
+  Diaz: 'Díaz', Dominguez: 'Domínguez', Benitez: 'Benítez', Colon: 'Colón', Quimica: 'Química', Biologia: 'Biología',
+  Hiperion: 'Hiperión', Andalucia: 'Andalucía', Dario: 'Darío', Martinez: 'Martínez', Tomas: 'Tomás', Policia: 'Policía', Pabellon: 'Pabellón',
+  Encarnacion: 'Encarnación', Ingenieria: 'Ingeniería', Lazaro: 'Lázaro', Japon: 'Japón', Economia: 'Economía', Olimpico: 'Olímpico', Jesus: 'Jesús',
+  Aeronautica: 'Aeronáutica', Aguila: 'Águila', Gutierrez: 'Gutiérrez', Alarcon: 'Alarcón' };
 const RE_TILDES = new RegExp(`\\b(${Object.keys(TILDES).join('|')})\\b`, 'g');
 const conTildes = (t) => (typeof t === 'string' ? t.replace(RE_TILDES, (w) => TILDES[w]) : t);
 const cache = { paradasP: null, paradaByCode: new Map(), lineasP: null, lineaByNum: new Map(), rutas: new Map(), shapes: new Map() };
@@ -1540,11 +1561,11 @@ function stopCardHTML(p, { tiempos, status, distancia, limit = 4, fav = null, or
   if (fav?.compacta) {
     const g = tiempos === undefined ? null : groupArrivals(filtered)[0];
     const prox = tiempos === undefined ? '<span class="muted small">…</span>' : g ? `${badge(g.linea, g.color, { sm: true })}${minutesHTML(g.buses[0].tiempo_minutos)}` : '<span class="muted small">Sin buses</span>';
-    return `<article class="${clases}" ${color ? `style="--fc:${color}"` : ''}>
+    return `<article class="${clases}" ${color ? estiloFc(color) : ''}>
       <a class="card-head" href="#parada-${esc(p.codigo)}"><span class="stop-num" aria-label="Parada número ${esc(p.codigo)}">${esc(p.codigo)}</span>
         <div class="card-title">${etiqueta || `<h3>${esc(p.nombre)}</h3>`}</div><div class="cmp-prox">${prox}</div></a>${editar}</article>`;
   }
-  return `<article class="${clases}" ${color ? `style="--fc:${color}"` : ''}>
+  return `<article class="${clases}" ${color ? estiloFc(color) : ''}>
     <a class="card-head" href="#parada-${esc(p.codigo)}">
       ${orden ? `<span class="cerca-n" aria-label="En el mapa, la ${orden}">${orden}</span>` : ''}<span class="stop-num" aria-label="Parada número ${esc(p.codigo)}">${esc(p.codigo)}</span>
       <div class="card-title">${etiqueta}<h3>${esc(p.nombre)}</h3>${sub ? `<p>${esc(sub)}</p>` : ''}
@@ -1641,7 +1662,7 @@ function favButton(p, onChange) {
     } };
 }
 /* Miniatura de un estilo de tarjeta: una tarjetita de verdad, con el mismo CSS que la de Favoritas */
-const miniEstiloHTML = (k, codigo, color) => `<span class="est-mini card fav est-${k}" style="--fc:${color}" aria-hidden="true">
+const miniEstiloHTML = (k, codigo, color) => `<span class="est-mini card fav est-${k}" ${estiloFc(color)} aria-hidden="true">
   <span class="card-head"><span class="stop-num">${esc(codigo)}</span><span class="em-l"></span></span>
   <span class="em-b"><span class="em-l s"></span><span class="t-main">5<small>min</small></span></span></span>`;
 const OPCIONES_FAV = [
@@ -1709,7 +1730,7 @@ async function editFavorite(codigo, onDone) {
     m.querySelectorAll('[data-fc]').forEach((b) => { b.onclick = () => {
       d.color = d.color === b.dataset.fc ? '' : b.dataset.fc;
       m.querySelectorAll('[data-fc]').forEach((x) => { const on = x.dataset.fc === d.color; x.setAttribute('aria-pressed', on); x.innerHTML = on ? ICON.check : ''; });
-      m.querySelectorAll('.est-mini').forEach((x) => x.style.setProperty('--fc', colorFc()));
+      m.querySelectorAll('.est-mini').forEach((x) => { x.style.setProperty('--fc', colorFc()); x.style.setProperty('--fct', legibleEnTarjeta(colorFc())); });
       pintarPrev();
     }; });
     m.querySelectorAll('[data-em]').forEach((b) => { b.onclick = () => { d.emoji = b.dataset.em; marcar('[data-em]', 'em', d.emoji); vibrar(10); pintarPrev(); }; });
@@ -2907,7 +2928,7 @@ function closeSheet() {
   mapState.bm?.source('bs-paths', fc([]));
   if (mapState.pin) { mapState.pin.remove(); mapState.pin = null; }
   $('#map-sheet').hidden = true;
-  if (mapState.linea) mapState.line.resume();   // los buses de zona están desactivados: solo se ven al elegir línea
+  if (mapState.linea) mapState.line.resume();
 }
 function selectStop(p) {
   const bm = mapState.bm;
@@ -2915,7 +2936,6 @@ function selectStop(p) {
   mapState.sel = p;
   mapState.stopTimer?.();
   if (mapState.linea) mapState.line.stop();
-  mapState.zona?.ocultar();
   mapState.markers.clear();
   if (mapState.pin) mapState.pin.setLngLat(ll([p.latitud, p.longitud]));
   else mapState.pin = marker(bm, [p.latitud, p.longitud], stopPinEl(), null);
@@ -3001,7 +3021,6 @@ async function chooseMapLine(numero) {
   if (location.hash !== '#mapa') { mapState.pending = l.numero; location.hash = 'mapa'; return; }
   const ruta = await getRuta(l.numero);
   mapState.linea = l;
-  mapState.zona?.ocultar();
   mapState.sentido = ruta[mapState.sentido]?.length ? mapState.sentido : Number(Object.keys(ruta)[0]);
   renderLineBar();
   mapState.line.show(l, mapState.sentido);
@@ -3027,69 +3046,6 @@ function pintarBotonBuses() {
   if (!b) return;
   b.setAttribute('aria-pressed', String(!!settings.liveLines));
   b.setAttribute('aria-label', settings.liveLines ? 'Ocultar los autobuses en directo' : 'Ver los autobuses en directo');
-}
-/* Autobuses en directo en la zona del mapa que estás mirando (sin elegir línea).
-   Para no saturar a TUSSAM se pregunta solo en 3-4 paradas repartidas por la pantalla
-   (cada una da los próximos autobuses de todas sus líneas), y solo con el mapa cerca y a la vista. */
-function zonaBuses(bm, markers, onStatus) {
-  let seq = 0, parar = null, deb = 0, ultima = null;
-  const ZOOM_MIN = 14.3, MAX_PARADAS = 4;
-  // Desactivado a propósito: los autobuses en directo solo se muestran al ELEGIR una línea, no en toda la zona del mapa.
-  const puede = () => false;
-  function ocultar() { seq++; clearTimeout(deb); markers.clear(); onStatus(''); window.BusSevBackend.cancelarFondo?.(); }
-  function elegir(lista, centro) {
-    if (!lista.length) return [];
-    const d = (a, b) => (a.latitud - b[0]) ** 2 + ((a.longitud - b[1]) * 0.8) ** 2;
-    const out = [lista.reduce((m, p) => (d(p, centro) < d(m, centro) ? p : m))];
-    const n = bm.m.getZoom() >= 16 ? 3 : MAX_PARADAS;
-    while (out.length < n && out.length < lista.length) {
-      let mejor = null, md = -1;
-      for (const p of lista) { const x = Math.min(...out.map((q) => d(p, [q.latitud, q.longitud]))); if (x > md) { md = x; mejor = p; } }
-      if (!mejor || md < 1e-6) break;
-      out.push(mejor);
-    }
-    return out;
-  }
-  async function cargar(forzar = false) {
-    if (!puede()) { if (!mapState.sel && !mapState.linea) ocultar(); return; }
-    if (!appVisible) return;
-    const c = bm.m.getCenter();
-    if (bm.m.getZoom() < ZOOM_MIN) { seq++; markers.clear(); onStatus(busIco() + ' Acércate un poco para ver los autobuses', true); return; }
-    // Si apenas has movido el mapa y es reciente, no se vuelve a preguntar
-    if (!forzar && ultima && Date.now() - ultima.at < 20_000 && haversine([c.lat, c.lng], ultima.c) < 250) return;
-    const my = ++seq;
-    const b = bm.m.getBounds();
-    const lista = (await getParadas().catch(() => [])).filter((p) => b.contains([p.longitud, p.latitud]));
-    const elegidas = elegir(lista, [c.lat, c.lng]);
-    if (!elegidas.length) { markers.clear(); onStatus('No hay paradas en esta zona'); return; }
-    ultima = { at: Date.now(), c: [c.lat, c.lng] };
-    if (!markers.items.size) onStatus(`${cargandoMini()} Buscando autobuses en esta zona…`, true);
-    const vistos = new Map();
-    let ok = 0, limitado = false;
-    await Promise.all(elegidas.map((p) => api(`/paradas/${encodeURIComponent(p.codigo)}/tiempos`, { prioridad: 'baja', maxEdad: 25_000 })
-      .then(async (d) => {
-        ok++;
-        const buses = await estimateBuses(p.codigo, d.tiempos);
-        for (const x of buses) {
-          const k = x.vehiculo != null ? `v${x.vehiculo}` : `${x.linea}|${Math.round(x.pos[0] * 3000)}|${Math.round(x.pos[1] * 3000)}`;
-          const cur = vistos.get(k);
-          if (!cur || x.dist < cur.dist) vistos.set(k, x);
-        }
-        if (my === seq && puede()) markers.sync([...vistos.values()], null, null, { parcial: true });
-      }).catch((e) => { if (e.status === 429) limitado = true; })));
-    if (my !== seq || !puede()) return;
-    const todos = [...vistos.values()];
-    if (ok) markers.sync(todos);
-    onStatus(busIco() + ' ' + (ok === 0
-      ? (limitado ? 'TUSSAM va saturado: los autobuses saldrán en un momento' : 'No se ha podido consultar a TUSSAM')
-      : `${todos.length ? `${todos.length} ${todos.length === 1 ? 'autobús' : 'autobuses'} cerca` : 'Ningún autobús cerca ahora'} · ${fmtClock()}`), true);
-  }
-  bm.m.on('moveend', () => { clearTimeout(deb); if (puede()) deb = setTimeout(() => cargar(false), 1300); });
-  return {
-    cargar, ocultar,
-    empezar() { parar?.(); parar = autoRefresh(() => cargar(true), { min: REFRESH_LINE_MIN }); cargar(true); },
-    parar() { parar?.(); parar = null; clearTimeout(deb); seq++; window.BusSevBackend.cancelarFondo?.(); },
-  };
 }
 /* «Cómo llegar» con el destino ya puesto (desde el mapa o desde una parada) */
 function irARuta(destino) {
@@ -3209,7 +3165,6 @@ views.mapa = (el) => {
         $('#mp-ruta', m).onclick = () => { close(); irARuta({ tipo: 'lugar', nombre: 'Punto elegido en el mapa', pos }); };
       });
     });
-    mapState.zona = zonaBuses(bm, new MarkerSet(bm), (t, html) => { const n = $('#map-zona'); if (!n) return; n.hidden = !t; if (html) n.innerHTML = t; else n.textContent = t || ''; });
     renderLineBar();
   } else {
     if (mapState.sel) { mapState.reload?.(); mapState.stopTimer?.(); mapState.stopTimer = autoRefresh(() => mapState.reload?.()); } else if (mapState.linea) mapState.line.resume();
@@ -3220,7 +3175,7 @@ views.mapa = (el) => {
     pintarBotonBuses();
     toast(settings.liveLines ? (mapState.linea ? 'Autobuses en directo activados' : 'Activado · elige una línea para ver sus autobuses') : 'Autobuses en directo desactivados');
     if (settings.liveLines) { if (mapState.linea && !mapState.sel) { mapState.line.stop(); mapState.line.resume(); } }
-    else { mapState.zona?.ocultar(); mapState.line?.stop(); mapState.lineMarkers?.clear(); spin(false); const n = $('#ml-live'); if (n) n.innerHTML = 'Autobuses en directo desactivados (botón ' + busIco() + ' del mapa).'; }
+    else { mapState.line?.stop(); mapState.lineMarkers?.clear(); spin(false); const n = $('#ml-live'); if (n) n.innerHTML = 'Autobuses en directo desactivados (botón ' + busIco() + ' del mapa).'; }
   };
   $('#btn-mapfull', el).onclick = () => mapaPantallaCompleta(!mapCompleto);
   if (mapState.pending) { const n = mapState.pending; mapState.pending = null; chooseMapLine(n); }
@@ -3232,7 +3187,7 @@ views.mapa = (el) => {
       if (mapState.linea) { mapState.line.clear(); mapState.linea = null; renderLineBar(); return true; }
       return false;
     },
-    cleanup: () => { mapState.stopTimer?.(); mapState.stopTimer = null; mapState.line?.stop(); mapState.zona?.parar(); if (mapCompleto) mapaPantallaCompleta(false); },
+    cleanup: () => { mapState.stopTimer?.(); mapState.stopTimer = null; mapState.line?.stop(); if (mapCompleto) mapaPantallaCompleta(false); },
     refresh: () => {
       if (mapState.sel) return mapState.reload?.();
       if (!settings.liveLines) { toast('Los autobuses en directo están desactivados'); return; }
@@ -3485,7 +3440,7 @@ views.parada = (el, codigo) => {
     const mio = f?.alias || claveIcono(f?.emoji) ? `<span class="p-mio">${iconoSitioSVG(f.emoji)}${esc(f.alias || '')}</span>` : '';
     const sub = [mio, `<span class="p-num">${esc(codigo)}</span>`].filter(Boolean).join('');
     const dir = info.direccion_completa ? `<p class="p-dir">${esc(info.direccion_completa)}</p>` : '';
-    return { fb, html: backHead(`<div class="grow"><h2>${esc(info.nombre)}</h2><p class="p-sub">${sub}<span class="p-rec" id="p-rec"></span></p>${dir}${acc}</div>${fb.html}`) };
+    return { fb, html: backHead(`<div class="grow"><h2>${esc(info.nombre)}</h2><p class="p-sub">${sub}</p>${dir}${acc}</div>${fb.html}`) };
   }
   /* Una fila de botones iguales: Personalizar (o Guardar) · Cómo llegar · Avisar */
   function paintTools() {
@@ -3607,13 +3562,6 @@ views.parada = (el, codigo) => {
       const c = safeColor(lineaFor(n)?.color, '#555555');
       return `<button type="button" class="chip lchip" data-lf="${esc(n)}" aria-pressed="${sel.has(n)}" style="--lc:${c};--lt:${textOn(c)}"><i></i>${esc(et(n))}</button>`;
     }).join('')}</div>` : '';
-    // Los números para ver el recorrido van arriba, junto al número de la parada
-    const rec = $('#p-rec', el);
-    if (rec) {
-      // El «·» va pegado a la primera línea (si no, al partir la fila se queda solo)
-      const bs = todas.map((n) => badge(et(n), lineaFor(n)?.color, { sm: true, href: `#linea-${encodeURIComponent(n)}` }));
-      setHTML(rec, '');   // las líneas ya están en el filtro de la tarjeta: arriba no se repiten
-    }
     if (!chips) { box.hidden = true; return; }
     setHTML(box, chips);
     box.hidden = false;
@@ -4523,11 +4471,11 @@ window.addEventListener('bussev-mapa-perdido', (e) => {
   const bm = e.detail;
   if (bm === mapState.bm) {
     const linea = mapState.linea;
-    try { mapState.stopTimer?.(); mapState.zona?.parar(); mapState.line?.stop(); } catch { /* */ }
+    try { mapState.stopTimer?.(); mapState.line?.stop(); } catch { /* */ }
     try { bm.remove(); } catch { /* */ }
     const cont = $('#map-all'); if (cont) cont.innerHTML = '';
     const sh = $('#map-sheet'); if (sh) sh.hidden = true;
-    Object.assign(mapState, { bm: null, me: null, sel: null, pin: null, markers: null, lineMarkers: null, line: null, stopTimer: null, reload: null, linea: null, zona: null, pending: linea ? linea.numero : null });
+    Object.assign(mapState, { bm: null, me: null, sel: null, pin: null, markers: null, lineMarkers: null, line: null, stopTimer: null, reload: null, linea: null, pending: linea ? linea.numero : null });
   } else { try { bm.remove(); } catch { /* */ } }
   route();
 });

@@ -392,18 +392,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
         }
         return mejorDestino != null ? mejorDestino : mejorLinea;
     }
-    /** Minutos que le faltan al autobús de esa línea y destino (si el destino no cuadra, el primero de la línea). */
-    static Integer minutos(List<TussamTiempos.Llegada> l, String linea, String destino) {
-        String nl = normLinea(linea), nd = normTexto(destino);
-        Integer mejorDestino = null, mejorLinea = null;
-        for (TussamTiempos.Llegada x : l) {
-            if (!normLinea(x.linea).equals(nl)) continue;
-            if (mejorLinea == null || x.minutos < mejorLinea) mejorLinea = x.minutos;
-            String d = normTexto(x.destino);
-            if (!nd.isEmpty() && (d.equals(nd) || d.contains(nd) || nd.contains(d)) && (mejorDestino == null || x.minutos < mejorDestino)) mejorDestino = x.minutos;
-        }
-        return mejorDestino != null ? mejorDestino : mejorLinea;
-    }
 
     static void canal(Context c, NotificationManager nm) {
         if (Build.VERSION.SDK_INT < 26 || nm.getNotificationChannel(CANAL) != null) return;
@@ -587,17 +575,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
         } catch (Exception ignored) { }
     }
 
-    /* «Me he subido»: abre BusSev en la parada y empieza a contar el viaje en esa línea */
-    static PendingIntent piSubido(Context c, String codigo, String linea, int notif) { return piSubido(c, codigo, linea, notif, 0); }
-    /* aviso ≠ 0: además se quita ese aviso (ya vas en el autobús, no tiene que sonar) */
-    static PendingIntent piSubido(Context c, String codigo, String linea, int notif, int aviso) {
-        Intent open = new Intent(c, MainActivity.class).putExtra("bussev_parada", codigo).putExtra("bussev_subido", linea)
-                .putExtra("bussev_cancelar", notif).putExtra("bussev_aviso", aviso)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        int f = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= 23) f |= PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getActivity(c, 0x20000000 | (notif & 0x0FFFFFFF), open, f);
-    }
 
     static PendingIntent abrirParada(Context c, String codigo, int req) {
         Intent open = new Intent(c, MainActivity.class).putExtra("bussev_parada", codigo)
@@ -624,56 +601,10 @@ public class LlegadaReceiver extends BroadcastReceiver {
         if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
         // Se quita sola cuando el autobús ya ha pasado (no se queda puesta todo el viaje)
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((long) Math.max(0, min) * MIN + 4 * MIN);
-        try {
-            long ahora = System.currentTimeMillis();
-            JSONObject av = new JSONObject().put("id", id).put("codigo", x.optString("codigo")).put("linea", x.optString("linea"))
-                    .put("antes", x.optInt("antes", 5)).put("llega", ahora + (long) Math.max(0, min) * MIN)
-                    .put("min0", Math.max(x.optInt("min0", min), Math.max(min, 1))).put("cuando", ahora);
-            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("avisado", av.toString()).apply();
-        } catch (Exception ignored) { }
         try { nm.notify(id, b.build()); } catch (SecurityException ignored) { /* sin permiso de notificaciones */ }
         vibrarFuerte(c);
     }
 
-    /* ---------- Avisos activos por parada ---------- */
-
-    /** El aviso que se está contando en esa parada (el que llega antes), o null. */
-    static JSONObject avisoEn(Context c, String codigo) {
-        if (codigo == null || codigo.isEmpty()) return null;
-        long ahora = System.currentTimeMillis();
-        JSONArray a = leer(c);
-        JSONObject mejor = null;
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject x = a.optJSONObject(i);
-            if (x == null || !codigo.equals(x.optString("codigo")) || !x.has("llega") || x.optBoolean("avisado", false)) continue;
-            if (x.optLong("llega") < ahora - MIN) continue;
-            if (mejor == null || x.optLong("llega") < mejor.optLong("llega")) mejor = x;
-        }
-        return mejor;
-    }
-    /** El aviso que ya ha sonado en esa parada (para «Avisado»), mientras el autobús no haya pasado. */
-    static JSONObject avisadoEn(Context c, String codigo) {
-        try {
-            String s = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("avisado", null);
-            if (s == null || codigo == null) return null;
-            JSONObject o = new JSONObject(s);
-            long ahora = System.currentTimeMillis();
-            if (!codigo.equals(o.optString("codigo")) || ahora - o.optLong("cuando") > 15 * MIN || ahora > o.optLong("llega") + 3 * MIN) return null;
-            return o;
-        } catch (Exception e) { return null; }
-    }
-    /** Vuelve la cuenta atrás de siempre. */
-    static void reponerCuentas(Context c, String codigo) {
-        long ahora = System.currentTimeMillis();
-        JSONArray a = leer(c);
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject x = a.optJSONObject(i);
-            if (x == null || !x.has("llega") || (codigo != null && !codigo.equals(x.optString("codigo")))) continue;
-            long llega = x.optLong("llega");
-            if (llega <= ahora) continue;
-            mostrarCuenta(c, x, (int) Math.ceil((llega - ahora) / (double) MIN), llega);
-        }
-    }
     /** «Quitar aviso» desde la notificación */
     static PendingIntent piQuitar(Context c, int id) {
         Intent i = new Intent(c, LlegadaReceiver.class).setAction(ACCION_QUITAR).putExtra("id", id);
@@ -686,8 +617,6 @@ public class LlegadaReceiver extends BroadcastReceiver {
         SharedPreferences sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = sp.edit();
         try {
-            String s = sp.getString("avisado", null);
-            if (s != null && new JSONObject(s).optInt("id") == id) ed.remove("avisado");
             // La app (al abrirla) también lo quita de su lista
             JSONArray q = new JSONArray(sp.getString("quitadosNotif", "[]"));
             q.put(id);

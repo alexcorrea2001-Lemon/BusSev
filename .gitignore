@@ -2,3 +2,6 @@
 # GitHub las escribe al compilar, desde el Secret TUSSAM_SECRETS_JS.
 www/secrets.js
 secrets.js
+
+# Copia de www/ dentro de Android: la hace «cap sync» al compilar
+android/app/src/main/assets/public/
