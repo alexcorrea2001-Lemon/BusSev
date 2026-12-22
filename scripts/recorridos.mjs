@@ -14,7 +14,8 @@ const OSRM = process.env.OSRM_URL || 'https://router.project-osrm.org';
 const ROOT = new URL('..', import.meta.url).pathname;
 const MAX_WAYPOINTS = 80;
 let MAX_AJUSTE = 10;          // el servidor público de OSRM solo encaja trazados de pocas paradas de una vez
-const VERSION_CALCULO = 15;   // 15: la posición de OSM de una parada no vale si se aparta más de 60 m de la de TUSSAM
+const VERSION_CALCULO = 16;   // 16: si han movido la terminal de una línea, manda el trazado oficial
+                              // 15: la posición de OSM de una parada no vale si se aparta más de 60 m de la de TUSSAM
                               // 14: el ajuste a las calles de OSM se descarta si algún trozo se aparta más de 50 m del oficial (antes solo la mediana)
                               // 12: la línea empieza y acaba en la 1ª y la última parada; si el oficial nuevo se aparta de las paradas, se queda el dibujo anterior
                               // 11: trazado OFICIAL ajustado a las calles de OSM con la red guardada en la rama «calles-osm»
@@ -341,6 +342,13 @@ export function recortarExtremos(pts, stopsLL, indices = indicesOficial) {
   return limpio;
 }
 
+export function terminalMovida(body, bodyIdx, lejos, coste) {
+  const n = lejos.length, cuantas = lejos.filter(Boolean).length;
+  if (!cuantas || cuantas > n * 0.2 || coste > 20 || !(lejos[0] || lejos[n - 1])) return false;
+  const largo = (a, b) => { let t = 0; for (let i = a + 1; i <= b; i++) t += hav(body[i - 1], body[i]); return t; };
+  const i0 = lejos.indexOf(false), i1 = lejos.lastIndexOf(false);
+  return (!lejos[0] || largo(0, bodyIdx[i0]) > 100) && (!lejos[n - 1] || largo(bodyIdx[i1], body.length - 1) > 100);
+}
 async function montarOficial(m, stopsLL, rapido) {
   // Solo se reroutea por calle una parada que caiga CLARAMENTE fuera del trazado oficial (un extremo que el
   // dato no cubre, o una parada de en medio por la que el trazado va por otra calle). Una imprecisión pequeña
@@ -356,7 +364,12 @@ async function montarOficial(m, stopsLL, rapido) {
   const pocas = medio.filter(Boolean).length;
   const desvio = pocas > 0 && pocas <= Math.max(1, Math.floor(n * 0.2)) && !lejos[0] && !lejos[n - 1];
   if (desvio) { for (let i = 0; i < n; i++) if (medio[i]) lejos[i] = false; }
-  if (!lejos.some(Boolean)) return { pts: body, idx: bodyIdx, desviadas: desvio ? pocas : 0 };   // todo sobre el trazado oficial: tal cual
+  // Terminal movida (línea 01, diciembre de 2026: San Lázaro cortada): las paradas del extremo quedan lejos, pero el
+  // trazado oficial SIGUE más allá de la última que sí toca, hacia otro sitio, y el resto encaja casi perfecto. Entonces
+  // también manda el oficial. Si se acabara justo ahí, es que al dato le falta ese trozo y se enlaza por calle (abajo).
+  const movida = !desvio && terminalMovida(body, bodyIdx, lejos, m.coste);
+  if (movida) lejos.fill(false);
+  if (!lejos.some(Boolean)) return { pts: body, idx: bodyIdx, desviadas: desvio ? pocas : movida ? 1 : 0 };   // todo sobre el trazado oficial: tal cual
 
   const punto = (k) => (lejos[k] ? stopsLL[k] : body[bodyIdx[k]]);   // dónde se coloca cada parada
   const pts = [];

@@ -115,7 +115,8 @@ jobs:
           TITULO="$(node scripts/resumen_cambios.mjs --datos | head -1)"
           [ -n "$TITULO" ] || TITULO="Datos actualizados"
           git commit -m "$TITULO" -m "$(cat "$RUNNER_TEMP/resumen_datos.md" 2>/dev/null)"
-          git pull --rebase -q || true
+          # Si mientras tanto la compilación del APK ha guardado otros recorridos, valen los recién calculados aquí
+          git pull --rebase -q -X theirs || git rebase --abort || true
           git push
 
       - name: Mantener encendidas las revisiones programadas
