@@ -162,11 +162,11 @@ function tipoHorarioHoy(d = new Date(), D = window.BUSSEV_DATA) {
 }
 /* Lo que TUSSAM anuncia cada año para Navidad y no pone en su archivo de horarios (aviso «Servicio especial Navidad»):
    el 24 y el 31 la última salida es entre las 21:00 y las 21:30 (la 3, entre las 20:45 y las 21:00) y las nocturnas
-   empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. Minutos desde las 0:00. Para los cálculos se cuenta con la
+   empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. El metro (M1), el 24 y el 31: último tren a las 21:15. Minutos desde las 0:00. Para los cálculos se cuenta con la
    hora más temprana: mejor quedarse corto que mandarte a esperar un autobús que ya no sale. */
 const REGLAS_DIA = {
-  '12-24': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1310, 1310] }, noche: [1320, 1560], txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 2:00' },
-  '12-31': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1560, 1560] }, noche: [1320, 1740], nocheComo: 'vie', txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 5:00' },
+  '12-24': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1290, 1310], M1: [1275, 1275] }, noche: [1320, 1560], txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 2:00' },
+  '12-31': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1560, 1560], M1: [1275, 1275] }, noche: [1320, 1740], nocheComo: 'vie', txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 5:00' },
   '12-25': { desde: 540, txt: 'Los autobuses empiezan a las 9:00 y van con horario de festivo: pasan menos' },
   '01-01': { desde: 540, txt: 'Los autobuses empiezan a las 9:00 y van con horario de festivo: pasan menos' },
 };
@@ -176,6 +176,7 @@ function reglaDia(d = new Date(), linea = null, D = window.BUSSEV_DATA) {
   if (!r || D?.esp?.[f]) return null;
   if (linea == null) return r;
   if (/^A\d/.test(linea)) return r.noche ? { desde: r.noche[0], hasta: r.noche[1], como: r.nocheComo, nocturna: true } : null;   // el 25 y el 1, las nocturnas van como siempre
+  if (linea === 'M1' && !r.por?.M1) return null;
   const [hasta, tope] = r.por?.[linea] || [r.hasta, r.tope];
   return { desde: r.desde, hasta, tope };
 }
@@ -289,7 +290,7 @@ function horarioDe(k, d = new Date()) {
   const H = esMetro(k) ? window.BUSSEV_METRO?.horarios : esCercanias(k) ? window.BUSSEV_CERCANIAS?.horarios : window.BUSSEV_HORARIOS;
   const e = H?.l?.[k];
   if (!e?.m) return null;
-  const R = esTren(k) ? null : reglaDia(d, k.split('|')[0], H);
+  const R = esCercanias(k) ? null : reglaDia(d, k.split('|')[0], H);
   let t = R?.como || tipoHorarioHoy(d, H);
   if (H.dias?.[t] == null) t = tipoHorarioHoy(d, null);
   const g = H.dias?.[t];

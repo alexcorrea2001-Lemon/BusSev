@@ -71,6 +71,9 @@ const vi = (k, y, m, d) => JSON.parse(ev(`JSON.stringify((() => { const h = hora
 assert.ok(Math.max(...vi('27|1', 2026, 11, 24)) <= 1260 && vi('27|1', 2026, 11, 24).length > 40, 'el 24, ningún viaje después de las 21:00');
 assert.ok(Math.max(...vi('27|1', 2026, 11, 23)) > 1380); assert.ok(Math.min(...vi('27|1', 2026, 11, 25)) >= 540);
 assert.ok(Math.max(...vi('A1|1', 2026, 11, 31)) > 1620 && Math.max(...vi('A1|1', 2026, 11, 24)) <= 1560);
+ev(fs.readFileSync(process.argv[2] + 'www/metro.js', 'utf8'));
+assert.ok(Math.max(...vi('M1|1', 2026, 11, 24)) <= 1275, 'metro el 24: último a las 21:15'); assert.ok(Math.max(...vi('M1|1', 2026, 11, 23)) >= 1380);
+assert.ok(Math.min(...vi('M1|1', 2027, 0, 1)) < 540, 'el 1 el metro no espera a las 9');
 ev(`Object.assign(BUSSEV_DATA, { esp: undefined })`);
 // Horario por parada con un día que solo guarda el número de otro igual
 const hh = fs.readFileSync(`${TMP}/gtfs/calendar_data.js.horarios.js`, 'utf8'); const HH = JSON.parse(hh.slice(hh.indexOf('{'), hh.lastIndexOf('}') + 1));

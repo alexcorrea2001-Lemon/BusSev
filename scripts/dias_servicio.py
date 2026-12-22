@@ -96,7 +96,8 @@ def especiales(act, norm, viajes, fin=None, meses=3, maximo=20):
     limite = datetime.date(h.year + m // 12, m % 12 + 1, 1) - datetime.timedelta(days=1)
     ultimo = max((d for d, ss in act.items() if ss), default=None)
     if ultimo is None or ultimo < ini: return {}, {}, None, None
-    tope = min(x for x in (ultimo, fin, limite) if x)
+    # El último día del archivo suele venir a medias (Cercanías publica unas semanas y ese día faltan trenes): no se mira
+    tope = min(x for x in (ultimo - datetime.timedelta(days=1), fin, limite) if x)
     esp, fichas, nuevas = {}, {}, {}
     d = ini
     while d <= tope:

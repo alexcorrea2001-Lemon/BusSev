@@ -413,8 +413,9 @@ Lo mismo para el Metro y Cercanías, cada uno con su calendario. El archivo de *
 Navidad**, así que para esas fechas la app pone las reglas ella (`REGLAS_DIA` y `festivosDe` en `www/app.js`): festivo =
 horario de domingo (también el lunes siguiente si el festivo cae en domingo), y lo que TUSSAM anuncia cada año en su aviso
 «Servicio especial Navidad»: el 24 y el 31 de diciembre las últimas salidas son entre las 21:00 y las 21:30 y las
-nocturnas empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. Si algún año cambia, hay que cambiarlo ahí; si TUSSAM
-lo mete en su archivo, manda el archivo.
+nocturnas empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. El Metro tampoco trae el 24 y el 31 (último tren a las
+21:15). Si algún año cambia, hay que cambiarlo ahí; si el
+archivo lo trae, manda el archivo.
 
 **Cada día** (workflow *Datos por internet*, `.github/workflows/datos.yml`) GitHub mira si TUSSAM, Metro o
 Renfe han publicado horarios o recorridos nuevos (por ejemplo, cuando una línea cambia de recorrido). Si los hay, los
