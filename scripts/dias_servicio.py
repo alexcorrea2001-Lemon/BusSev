@@ -28,7 +28,7 @@ def raro(d):
     """Festivo, traslado al lunes o víspera con servicio recortado: no sirve para saber qué es un día normal"""
     if (d.month, d.day) in FIJOS | {(12, 24), (12, 31), (1, 5)}: return True
     if d.weekday() == 0 and ((d - datetime.timedelta(days=1)).month, (d - datetime.timedelta(days=1)).day) in FIJOS: return True
-    return (pascua(d.year) - d).days in (2, 3)
+    return (d - pascua(d.year)).days in (-3, -2, 17, 60)   # Jueves y Viernes Santo, miércoles de Feria y Corpus
 
 def activos_por_dia(cal, exc, usados=None):
     act = collections.defaultdict(set)

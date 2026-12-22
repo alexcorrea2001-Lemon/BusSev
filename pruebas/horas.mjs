@@ -65,7 +65,7 @@ assert.equal(hr('A1', 2026, 11, 31, 12), '22:00 · última salida del Prado a la
 assert.equal(hr('C5', 2026, 11, 24, 12), '10:25 · última salida entre las 21:00 y las 21:30');
 assert.match(hr('27', 2026, 11, 25, 12), /^09:00 · último 23:/); assert.match(hr('27', 2027, 0, 1, 12), /^09:00 /);
 assert.doesNotMatch(hr('27', 2026, 11, 23, 12), /última salida/); assert.match(hr('27', 2027, 0, 6, 12), /^0[67]:/, 'Reyes: festivo normal');
-assert.match(serv(2026, 11, 24), /Nochebuena: horario especial.*hacia las 22:00/); assert.match(serv(2026, 11, 25), /Navidad: horario especial.*9:00/);
+assert.match(serv(2026, 11, 24), /Nochebuena: horario especial.*entre las 21:00 y las 21:30/); assert.match(serv(2026, 11, 25), /Navidad: horario especial.*9:00/);
 ev(fs.readFileSync(process.argv[2] + 'www/horarios.js', 'utf8'));
 const vi = (k, y, m, d) => JSON.parse(ev(`JSON.stringify((() => { const h = horarioDe('${k}', new Date(${y}, ${m}, ${d}, 12)); return h.viajes.map(([s, a]) => s + h.m[a]); })())`));
 assert.ok(Math.max(...vi('27|1', 2026, 11, 24)) <= 1260 && vi('27|1', 2026, 11, 24).length > 40, 'el 24, ningún viaje después de las 21:00');
