@@ -5,3 +5,6 @@ secrets.js
 
 # Copia de www/ dentro de Android: la hace «cap sync» al compilar
 android/app/src/main/assets/public/
+
+# Python
+__pycache__/

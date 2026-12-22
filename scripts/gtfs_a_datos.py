@@ -6,6 +6,8 @@ Además, si el GTFS trae shapes.txt (la geometría REAL del recorrido que public
 guarda esa geometría por línea|sentido en <data.js nuevo>.shapes.json, para que recorridos.mjs
 la use en vez de calcular la ruta con OSRM (que es de coche y no coincide con el bus)."""
 import csv, collections, json, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dias_servicio as DS
 G, OLD, OUT = sys.argv[1:4]
 rd = lambda f: list(csv.DictReader(open(f'{G}/{f}', encoding='utf-8-sig')))
 txt = open(OLD, encoding='utf8').read()
@@ -63,34 +65,12 @@ for t, l in seq.items():
 # normal de cada día de la semana: de todos los lunes del periodo, el conjunto de servicios que más se repite (los
 # días raros, como un festivo o la Feria, se quedan fuera solos); igual con martes, miércoles… Va día a día (no
 # «laborables» juntos) porque los Búhos y algunas líneas tienen horario distinto el viernes.
-import datetime
-DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom']
-def fecha(t): return datetime.date(int(t[:4]), int(t[4:6]), int(t[6:8]))
-def dias_normales():
-    cal = rd('calendar.txt') if os.path.exists(f'{G}/calendar.txt') else []
-    exc = rd('calendar_dates.txt') if os.path.exists(f'{G}/calendar_dates.txt') else []
-    if not cal and not exc: return None
-    activos = collections.defaultdict(set)
-    sem = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-    for c in cal:
-        try: d, fin = fecha(c['start_date']), fecha(c['end_date'])
-        except (KeyError, ValueError): continue
-        while d <= fin:
-            if c.get(sem[d.weekday()]) == '1': activos[d].add(c['service_id'])
-            d += datetime.timedelta(days=1)
-    for e in exc:
-        try: d = fecha(e['date'])
-        except (KeyError, ValueError): continue
-        if e.get('exception_type') == '1': activos[d].add(e['service_id'])
-        elif e.get('exception_type') == '2': activos[d].discard(e['service_id'])
-    try: ini, fin = fecha(feed['feed_start_date']), fecha(feed['feed_end_date'])
-    except (KeyError, ValueError): ini, fin = None, None
-    por_tipo = {t: collections.Counter() for t in DIAS}
-    for d, ss in activos.items():
-        if not ss or (ini and (d < ini or d > fin)): continue
-        por_tipo[DIAS[d.weekday()]][frozenset(ss)] += 1
-    return {t: set(c.most_common(1)[0][0]) for t, c in por_tipo.items() if c}
-NORMALES = dias_normales()
+DIAS = DS.DIAS
+_f = lambda n: rd(n) if os.path.exists(f'{G}/{n}') else []
+ACTIVOS = DS.activos_por_dia(_f('calendar.txt'), _f('calendar_dates.txt'))
+try: INI, FIN = DS.fecha(feed['feed_start_date']), DS.fecha(feed['feed_end_date'])
+except (KeyError, ValueError): INI, FIN = None, None
+NORMALES = DS.normales(ACTIVOS, INI, FIN) if ACTIVOS else None
 
 def hhmm(t):
     h, m, *_ = (int(x) for x in t.split(':'))
@@ -174,16 +154,11 @@ def horario_paradas(canon, vs, grupos):
 COLOR_DEF = {'A': '#2b2f7a', 'C': '#008431', 'T': '#c60018'}
 lineas, recorridos, usadas = [], [], set()
 # Tipos de día con los mismos servicios van juntos (lunes a jueves suele ser igual)
-if NORMALES:
-    _gr, DIA_GRUPO = [], {}
-    for t in DIAS:
-        if t not in NORMALES: continue
-        ss = frozenset(NORMALES[t])
-        if ss not in _gr: _gr.append(ss)
-        DIA_GRUPO[t] = _gr.index(ss)
-    GRUPOS = [set(x) for x in _gr]
-else:
-    DIA_GRUPO, GRUPOS = {t: 0 for t in DIAS}, [None]
+GRUPOS, DIA_GRUPO = DS.grupos_de(NORMALES)
+N_BASE = len(GRUPOS)
+# Días especiales (Nochebuena, Navidad, Reyes, puentes…): lo que dice el calendario oficial para cada fecha
+ESP, FICHAS, ESP_DE, ESP_A = DS.especiales(ACTIVOS, NORMALES, [(sv, k, mins(h)) for k, l in salidas.items() for sv, h in l], FIN)
+for fi_, ss_ in FICHAS.items(): DIA_GRUPO[fi_] = len(GRUPOS); GRUPOS.append(ss_)
 horarios_out = {}
 shapes_out = {}   # "linea|sentido" -> [[lat,lon], ...]  (geometría real del GTFS)
 for rid, r in routes.items():
@@ -210,7 +185,9 @@ for rid, r in routes.items():
             shapes_out[f'{lin}|{m[d]}'] = shapes_pts[sid]
         try:
             hp = horario_paradas(main[d], viajes[(lin, d)], GRUPOS)
-            if hp: horarios_out[f'{lin}|{m[d]}'] = hp
+            if hp:
+                hp['v'] = DS.compactar(hp['v'], N_BASE)
+                horarios_out[f'{lin}|{m[d]}'] = hp
         except Exception as e:   # el horario por parada es un extra: si algo raro pasa, no se para nada
             print(f'Horario por parada de {lin}|{m[d]}: no se ha podido calcular ({e})')
     prev = oldL.get(lin, {})
@@ -218,7 +195,7 @@ for rid, r in routes.items():
     # Primer y último de un día normal de cada día de la semana: {'lun': [[ini, fin] ida, [ini, fin] vuelta], …, 'dom': …}
     horario = {}
     if NORMALES:
-        for t, servs in NORMALES.items():
+        for t, servs in {**NORMALES, **FICHAS}.items():
             par = []
             for sentido in (1, 2):
                 d = next((x for x in dirs if m[x] == sentido), None)
@@ -256,11 +233,15 @@ for c in sorted(usadas, key=lambda x: int(x) if x.isdigit() else 10**9):
     paradas.append(p)
 fi, ff = feed['feed_start_date'], feed['feed_end_date']
 data = {'generado': f'{fi[:4]}-{fi[4:6]}-{fi[6:]}', 'caduca': f'{ff[:4]}-{ff[4:6]}-{ff[6:]}', 'fuente': 'GTFS oficial de TUSSAM (Punto de Acceso Nacional)',
+        **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}),
         'paradas': paradas, 'lineas': lineas, 'recorridos': recorridos}
 open(OUT, 'w', encoding='utf8').write(f"/* Paradas, líneas y recorridos de TUSSAM. Fuente: GTFS oficial, válido del {data['generado']} al {data['caduca']}. */\nwindow.BUSSEV_DATA=" + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
 # Horario de cada parada: archivo aparte (www/horarios.js), que la app carga solo cuando hace falta
-hor = {'generado': data['generado'], 'caduca': data['caduca'], 'dias': DIA_GRUPO, 'l': horarios_out}
+hor = {'generado': data['generado'], 'caduca': data['caduca'], 'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios_out}
 open(OUT + '.horarios.js', 'w', encoding='utf8').write("/* Horario de cada parada (GTFS oficial de TUSSAM): por línea|sentido, minutos desde cabecera ('m') y salidas por tipo de día ('v', en diferencias). */\nwindow.BUSSEV_HORARIOS=" + json.dumps(hor, ensure_ascii=False, separators=(',', ':')) + ';\n')
+if ESP_DE: print(f'Días especiales hasta {ESP_A}:', ', '.join(f'{k} {v}' for k, v in ESP.items()) or 'ninguno')
+for fi_ in FICHAS:
+    print(f'  {fi_}:', ' · '.join(f"{l['numero']} {'–'.join(l['horario'][fi_][0]) if l['horario'].get(fi_) and l['horario'][fi_][0] else 'no circula'}" for l in lineas if l['numero'] in ('01', '13', '27', 'C1', 'A1')))
 print(f'Horario por parada: {len(horarios_out)} líneas-sentido, {os.path.getsize(OUT + ".horarios.js") // 1024} KB, tipos de día {DIA_GRUPO}.')
 # La geometría real se guarda aparte (solo para el build; no se sube ni va en el APK)
 open(OUT + '.shapes.json', 'w', encoding='utf8').write(json.dumps(shapes_out, ensure_ascii=False, separators=(',', ':')))

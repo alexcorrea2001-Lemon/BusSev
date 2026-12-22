@@ -47,10 +47,11 @@ window.avisosTussam = (() => {
     const out = new Set();
     const pre = T.match(/^L[ÍI]NEAS?\s+([A-Z0-9 ,]+?(?:\s+Y\s+[A-Z0-9]+)?)\s*[.:-]/);
     const trozos = pre ? [pre[1]] : [];
-    for (const m of T.matchAll(/L[ÍI]NEAS?\s+((?:[A-Z]{0,2}\d{1,3}[A-Z]?)(?:\s*(?:,|\bY\b)\s*[A-Z]{0,2}\d{1,3}[A-Z]?)*)/g)) trozos.push(m[1]);
+    for (const m of T.matchAll(/L[ÍI]NEAS?\s+((?:[A-Z]{0,2}\d{1,3}[A-Z]?|[A-Z]{2}\b)(?:\s*(?:,|\bY\b)\s*(?:[A-Z]{0,2}\d{1,3}[A-Z]?|[A-Z]{2}\b))*)/g)) trozos.push(m[1]);
     for (const t of trozos) for (const x of t.split(/\s*,\s*|\s+Y\s+/)) {
       const v = x.trim();
-      if (/^[A-Z]{0,2}\d{1,3}[A-Z]?$/.test(v)) out.add(lineaFor(v)?.numero || v);
+      // Con número (13, C1, 22B) o de las que solo tienen letras (EA, LN, LS…), si existen
+      if (/^[A-Z]{0,2}\d{1,3}[A-Z]?$/.test(v) || (/^[A-Z]{2}$/.test(v) && lineaFor(v))) out.add(lineaFor(v)?.numero || v);
     }
     if (/AEROPUERTO/.test(T)) out.add(lineaFor('EA')?.numero || 'EA');
     if (/NOCTURN/.test(T)) for (const l of cache.lineaByNum.values()) if (/^A\d$/.test(l.numero)) out.add(l.numero);
@@ -315,14 +316,7 @@ window.avisosTussam = (() => {
     }
     return [...out];
   }
-  let lineasParadaMapa = null;
-  function lineasDeParada(codigo) {
-    if (!lineasParadaMapa) {
-      lineasParadaMapa = new Map();
-      for (const [c, l] of window.BUSSEV_DATA?.recorridos || []) { const k = String(c); if (!lineasParadaMapa.has(k)) lineasParadaMapa.set(k, new Set()); lineasParadaMapa.get(k).add(String(l)); }
-    }
-    return [...(lineasParadaMapa.get(String(codigo)) || [])];
-  }
+  const lineasDeParada = (codigo) => [...new Set((indiceRecorridos().porParada.get(String(codigo)) || []).map((r) => String(r[0])))];
   function avisosDeParada(codigo, lineas) {
     const d = st.datos;
     if (!d) return [];

@@ -40,6 +40,27 @@ assert.equal(ev(`(() => { const r = horasLinea(LM, new Date(2026, 11, 14, 12)); 
 ev(`globalThis.LN = { horario: { lun: [null, ['06:00', '22:10']] } }`);
 assert.equal(ev(`horasLinea(LN, new Date(2026, 11, 14, 12)).fin`), '22:10', 'si un sentido no circula, vale el otro');
 assert.equal(ev(`horasLinea({ horario: { sab: [['09:00', '21:00'], ['09:00', '21:00']] } }, new Date(2026, 11, 14, 12)).noHoy`), true, 'hoy no circula');
+// Días especiales: manda el calendario oficial (aquí, el del GTFS inventado)
+const real = ev('({ esp: BUSSEV_DATA.esp, de: BUSSEV_DATA.espDe, a: BUSSEV_DATA.espA })');
+ev(`Object.assign(BUSSEV_DATA, ${JSON.stringify({ esp: D.esp, espDe: D.espDe, espA: D.espA })})`);
+assert.equal(h(2026, 11, 24, 12), '06:00 20:30 e1', 'Nochebuena');
+assert.equal(h(2026, 11, 25, 1), '06:00 20:30 e1', 'la madrugada del 25 es todavía Nochebuena');
+assert.equal(h(2026, 11, 25, 12), '16:00 23:00 e2', 'Navidad');
+assert.equal(h(2027, 0, 6, 12), '07:15 23:00 dom', 'Reyes');
+assert.equal(h(2026, 11, 22, 12), '06:00 23:30 mar', 'otro servicio con el mismo horario: día normal');
+const serv = (y, m, d) => ev(`servicioHoyHTML(new Date(${y}, ${m}, ${d}, 9))`).replace(/<svg.*?<\/svg>/, '').replace(/<[^>]+>/g, ' ');
+assert.match(serv(2026, 11, 24), /Nochebuena: horario especial/);
+assert.match(serv(2027, 0, 6), /Hoy es festivo/);
+assert.equal(serv(2026, 11, 22), '');
+assert.equal(ev(`nombreTipo('e1', new Date(2026, 11, 24, 12))`), 'Horario especial de Nochebuena');
+ev(`Object.assign(BUSSEV_DATA, { esp: undefined, espDe: undefined, espA: undefined })`);
+assert.equal(h(2027, 2, 1, 12), '07:15 23:00 dom', 'el 28 de febrero de 2027 es domingo: el festivo pasa al lunes 1 de marzo');
+// Horario por parada con un día que solo guarda el número de otro igual
+const hh = fs.readFileSync(`${TMP}/gtfs/calendar_data.js.horarios.js`, 'utf8'); const HH = JSON.parse(hh.slice(hh.indexOf('{'), hh.lastIndexOf('}') + 1));
+HH.l['M1|1'] = { m: [0, 5], v: [[60, 10], [], [], [], 0, []] };
+ev(`globalThis.HH = ${JSON.stringify(HH)}; globalThis._m = window.BUSSEV_METRO; window.BUSSEV_METRO = { horarios: HH, recorridos: [] }`);
+assert.equal(ev(`JSON.stringify(horarioDe('M1|1', new Date(2026, 11, 24, 12)).viajes)`), '[[60,0,1],[70,0,1]]');
+ev(`window.BUSSEV_METRO = _m; Object.assign(BUSSEV_DATA, ${JSON.stringify({ esp: real.esp, espDe: real.de, espA: real.a })})`);
 assert.equal(a.errores.length, 0, a.errores.join('\n'));
 console.log('OK horas de hoy:', a.$('#l-horario').textContent);
 a.cerrar(); process.exit(0);

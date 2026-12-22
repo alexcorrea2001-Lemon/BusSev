@@ -16,6 +16,12 @@ assert.equal(ev(`JSON.stringify(avisosTussam.paradasDe('PARADAS 194, 200 Y 312 S
 assert.equal(ev(`JSON.stringify(avisosTussam.paradasDe('Parada nº 05 trasladada'))`), JSON.stringify(['5']));
 assert.equal(ev(`JSON.stringify(avisosTussam.paradasDe('LÍNEA 2. PARADA PROVISIONAL EN TORNEO'))`), JSON.stringify([]));
 assert.equal(ev(`JSON.stringify(avisosTussam.paradasDe('PARADA 12 Y LÍNEA 13'))`), JSON.stringify(['12']));
+// Líneas del título, también las que solo tienen letras
+const lt = (t) => ev(`avisosTussam.lineasDe(${JSON.stringify(t)}).join()`);
+assert.equal(lt('LÍNEAS 13 Y C1. DESVÍO'), '13,C1');
+assert.equal(lt('LÍNEAS LN Y LS. CAMBIO DE PARADA'), 'LN,LS');
+assert.equal(lt('LÍNEA EA: HORARIO DE NAVIDAD'), 'EA');
+assert.equal(lt('LÍNEAS DE TUSSAM EN NAVIDAD'), '', '«de» no es una línea');
 // Favoritas: la 194 tiene dos avisos (el que la nombra va primero, en rojo) -> lleva a la parada
 await a.ir('#favoritas', 900);
 const cards = [...a.w.document.querySelectorAll('#fav-cards article')];

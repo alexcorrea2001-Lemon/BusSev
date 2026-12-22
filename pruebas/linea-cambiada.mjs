@@ -37,6 +37,21 @@ assert.match(a.$('#l-horario').textContent, new RegExp(`${v10.length} paradas`))
 // los autobuses se colocan con la misma forma que el dibujo (antes, con la de las paradas viejas)
 assert.equal(await ev(`getRuta('10').then((r) => r[1].every((p) => p.vivo) && getShape('10', 1, r[1]) === getShape('10', 1, r[1], true) && getShape('10', 1, r[1]).idx.length === r[1].length)`), true);
 
+// …y también Cómo llegar, el horario de cada parada, «¿Dónde te bajas?» y los avisos por parada (antes usaban las viejas)
+if (!ev('!!window.BUSSEV_HORARIOS')) ev(fs.readFileSync(R + 'www/horarios.js', 'utf8'));
+const lab = 'new Date(2026, 11, 15, 10, 0)';   // un martes normal
+const pasan = (c) => ev(`(pasosParada('${c}', ${lab}) || []).filter((p) => p.linea === '10' && p.sentido === 1).map((p) => p.mins.length).join()`);
+assert.ok(Number(pasan('76')) > 10, 'la parada nueva tiene horario'); assert.equal(pasan('1087'), '', 'la suprimida ya no');
+assert.ok(Number(pasan(v10[2])) > 10, 'las demás siguen igual');
+const h10 = JSON.parse(ev(`JSON.stringify(horarioDe('10|1', ${lab}))`));
+assert.equal(h10.m.length, v10.length); assert.ok(h10.m.every((x, k) => !k || x >= h10.m[k - 1]), 'los minutos no retroceden');
+assert.equal(ev(`bajada.tramo('10|1', '${v10[1]}', '831').length`), v10.indexOf('831'), 'puedes bajarte en la nueva');
+assert.equal(ev(`bajada.tramo('10|1', '${v10[1]}', '1087')`), null);
+const pt = (k) => { const p = P.get(k); return `[${p.latitud}, ${p.longitud}]`; };
+const rutas = (d, h) => JSON.parse(ev(`JSON.stringify(planner.buscar(${pt(d)}, ${pt(h)}, ${lab}).flatMap((r) => r.tramos).filter((t) => t.k === '10|1').map((t) => [t.desde, t.hasta]))`)).flat();
+assert.ok(!rutas(v10[2], '1087').includes('1087'), 'no te manda a una parada sin servicio');
+assert.ok(ev(`window.avisosTussam.avisosDeParada`) && ev(`[...new Set((indiceRecorridos().porParada.get('831') || []).map((r) => r[0]))]`).includes('10'));
+
 // 2) Ruta nueva: la línea 39 pasa a tener las paradas de otra línea casi enteras. Antes se rechazaba por «no se parece»
 const otra = { 1: [de('39', 1)[0], ...de('24', 1).slice(1, 12)], 2: [...de('24', 2).slice(1, 12), de('39', 2).at(-1)] };
 plan = { 39: otra };

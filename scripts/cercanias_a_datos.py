@@ -5,6 +5,8 @@ Se quedan las líneas que paran dentro de Sevilla capital (C1, C2, C3, C4, C5…
 El horario va en el mismo formato que www/horarios.js y www/metro.js. Las claves llevan una «R» delante
 (RC1, RC4…) para no confundirse con las circulares de TUSSAM (C1, C2…)."""
 import csv, collections, datetime, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dias_servicio as DS
 
 G, OUT = sys.argv[1:3]
 def rd(f):
@@ -53,45 +55,15 @@ for r in rd('stop_times.txt'):
     st[r['trip_id']].append((int(r['stop_sequence']), r['stop_id'], mins(t) if t else None))
 
 # ---------- Tipo de día ----------
-DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom']
-def fecha(t): return datetime.date(int(t[:4]), int(t[4:6]), int(t[6:8]))
-servicios_usados = {trips[t]['service_id'] for t in validos}
-def dias_normales():
-    activos = collections.defaultdict(set)
-    sem = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-    for c in rd('calendar.txt'):
-        if c['service_id'] not in servicios_usados: continue
-        try: d, fin = fecha(c['start_date']), fecha(c['end_date'])
-        except (KeyError, ValueError): continue
-        while d <= fin:
-            if c.get(sem[d.weekday()]) == '1': activos[d].add(c['service_id'])
-            d += datetime.timedelta(days=1)
-    for e in rd('calendar_dates.txt'):
-        if e['service_id'] not in servicios_usados: continue
-        try: d = fecha(e['date'])
-        except (KeyError, ValueError): continue
-        if e.get('exception_type') == '1': activos[d].add(e['service_id'])
-        elif e.get('exception_type') == '2': activos[d].discard(e['service_id'])
-    if not activos: return None
-    hoy = datetime.date.today()
-    por_tipo = {t: collections.Counter() for t in DIAS}
-    for d, ss in activos.items():
-        if ss and hoy - datetime.timedelta(days=7) <= d <= hoy + datetime.timedelta(days=120): por_tipo[DIAS[d.weekday()]][frozenset(ss)] += 1
-    if not any(por_tipo.values()):
-        for d, ss in activos.items():
-            if ss: por_tipo[DIAS[d.weekday()]][frozenset(ss)] += 1
-    return {t: set(c.most_common(1)[0][0]) for t, c in por_tipo.items() if c}
-NORMALES = dias_normales()
-if NORMALES:
-    _gr, DIA_GRUPO = [], {}
-    for t in DIAS:
-        if t not in NORMALES: continue
-        ss = frozenset(NORMALES[t])
-        if ss not in _gr: _gr.append(ss)
-        DIA_GRUPO[t] = _gr.index(ss)
-    GRUPOS = [set(x) for x in _gr]
-else:
-    DIA_GRUPO, GRUPOS = {t: 0 for t in DIAS}, [None]
+import datetime
+ACTIVOS = DS.activos_por_dia(rd('calendar.txt') or [], rd('calendar_dates.txt') or [], {trips[t]['service_id'] for t in validos})
+_hoy = DS.hoy()
+NORMALES = DS.normales(ACTIVOS, _hoy - datetime.timedelta(days=7), _hoy + datetime.timedelta(days=120)) if ACTIVOS else None   # el horario que vale ahora
+GRUPOS, DIA_GRUPO = DS.grupos_de(NORMALES)
+N_BASE = len(GRUPOS)
+ESP, FICHAS, ESP_DE, ESP_A = DS.especiales(ACTIVOS, NORMALES, [(trips[t]['service_id'], trips[t]['route_id'] + (trips[t].get('direction_id') or ''), next((m for _, _, m in sorted(st[t]) if m is not None), 0)) for t in validos if t in st])
+for fi_, ss_ in FICHAS.items(): DIA_GRUPO[fi_] = len(GRUPOS); GRUPOS.append(ss_)
+if ESP_DE: print(f'Días especiales hasta {ESP_A}:', ', '.join(f'{k} {v}' for k, v in ESP.items()) or 'ninguno')
 
 def mediana(v):
     v = sorted(v); n = len(v)
@@ -172,7 +144,7 @@ for nombre in sorted(por_nombre):
                 dd = s0 - prev; prev = s0
                 enc.append(dd if (de == 0 and ha == len(cn) - 1) else [dd, de, ha])
             v_g.append(enc)
-        horarios[f'{num}|{sen}'] = {'m': off, 'v': v_g}
+        horarios[f'{num}|{sen}'] = {'m': off, 'v': DS.compactar(v_g, N_BASE)}
     r0 = routes[sorted(rids)[0]]
     col = (r0.get('route_color') or '').strip()
     lineas.append({'numero': num, 'etiqueta': nombre, 'nombre': ' '.join((r0.get('route_long_name') or nombre).split()),
@@ -186,6 +158,6 @@ if len(lineas) < 2 or len(estaciones) < 5:
     en_sev = sum(1 for sid in stops if en_capital(sid))
     sys.exit(f'Datos raros: {len(lineas)} líneas, {len(estaciones)} estaciones (rutas {len(routes)}, viajes {len(trips)}, estaciones en Sevilla {en_sev}, viajes por Sevilla {len(de_sevilla)})')
 out = {'lineas': lineas, 'estaciones': sorted(estaciones, key=lambda e: e['codigo']), 'recorridos': recorridos,
-       'horarios': {'dias': DIA_GRUPO, 'l': horarios}}
+       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios}}
 open(OUT, 'w', encoding='utf8').write('/* Cercanías Renfe de Sevilla (GTFS oficial de Renfe): estaciones, recorridos y horario. */\nwindow.BUSSEV_CERCANIAS=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
 print(f"Cercanías: líneas {[l['etiqueta'] for l in lineas]}, {len(estaciones)} estaciones, tipos de día {DIA_GRUPO}, {os.path.getsize(OUT) // 1024} KB.")

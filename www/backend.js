@@ -192,6 +192,16 @@
     }
     recorrido.set(numero, lista);
   }
+  /* Líneas con las paradas que ha dado TUSSAM hoy, en el formato de los datos: línea -> [[código, línea, sentido, posición]] */
+  function lineasVivas() {
+    const out = new Map();
+    for (const [n, l] of recorrido) {
+      if (!l.some((p) => p.vivo)) continue;
+      const pos = {};
+      out.set(n, [...l].sort((a, b) => a.sentido - b.sentido || a.orden - b.orden).map((p) => [p.codigo, n, p.sentido, (pos[p.sentido] = (pos[p.sentido] ?? -1) + 1)]));
+    }
+    return out;
+  }
   /* Paradas de la línea tal y como las da TUSSAM AHORA (desvíos, paradas nuevas). Devuelve { sentido: [paradas] } o
      null si no hay datos fiables (sin internet, respuesta rara o recortada): entonces la app se queda con la lista que
      lleva dentro. Si es fiable se aplica a toda la app y se avisa con el evento «bussev-linea». Se guarda 3 horas. */
@@ -225,7 +235,7 @@
   // y lo caducado se borra (si no, se queda para siempre ocupando sitio)
   try {
     for (const key of Array.from({ length: localStorage.length }, (_, k) => localStorage.key(k) || '')) {
-      const caduca = key.startsWith('bussev.calle.') ? 30 * 86400_000 : key.startsWith('bussev.live.') ? 7 * 86400_000 : 0;
+      const caduca = key.startsWith('bussev.calle.') || key.startsWith('bussev.tussam.det.') ? 30 * 86400_000 : key.startsWith('bussev.live.') ? 7 * 86400_000 : 0;
       if (!caduca) continue;
       let at = 0; try { at = JSON.parse(localStorage.getItem(key))?.at || 0; } catch { /* dañado */ }
       if (Date.now() - at > caduca) localStorage.removeItem(key);
@@ -685,5 +695,5 @@
   const ultimo = (codigo) => { const v = leerUltimo(codigo); return v ? { ...v.data, stale: true, cached_at: new Date(v.at).toISOString() } : null; };
   // Pide el token OAuth por adelantado al arrancar, para que la primera consulta no espere a autenticarse
   const precalentar = () => { try { pedirToken().catch(() => {}); } catch { /* da igual */ } };
-  window.BusSevBackend = { get, recorridoVivo, refrescarLineas, refrescarLineasDeParada, cambiosLinea, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
+  window.BusSevBackend = { get, recorridoVivo, refrescarLineas, refrescarLineasDeParada, cambiosLinea, lineasVivas, paradasNuevas: () => [...paradaByCode.values()].slice(D.paradas.length), get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
 })();

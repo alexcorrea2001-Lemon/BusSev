@@ -5,6 +5,8 @@ El formato del horario es el mismo que www/horarios.js (minutos desde cabecera y
 para que «Cómo llegar» trate el metro igual que un autobús. Si el GTFS usa frequencies.txt (trenes «cada X
 minutos»), se convierten en salidas sueltas."""
 import csv, collections, datetime, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dias_servicio as DS
 
 G, OUT = sys.argv[1:3]
 rd = lambda f: list(csv.DictReader(open(f'{G}/{f}', encoding='utf-8-sig'))) if os.path.exists(f'{G}/{f}') else []
@@ -71,45 +73,15 @@ principales.sort(key=lambda k: -len(canon[k]))
 sentido = {k: i + 1 for i, k in enumerate(principales)}
 
 # ---------- Tipo de día (como en gtfs_a_datos.py) ----------
-DIAS = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom']
-def fecha(t): return datetime.date(int(t[:4]), int(t[4:6]), int(t[6:8]))
-def dias_normales():
-    cal, exc = rd('calendar.txt'), rd('calendar_dates.txt')
-    if not cal and not exc: return None
-    activos = collections.defaultdict(set)
-    sem = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-    for c in cal:
-        try: d, fin = fecha(c['start_date']), fecha(c['end_date'])
-        except (KeyError, ValueError): continue
-        while d <= fin:
-            if c.get(sem[d.weekday()]) == '1': activos[d].add(c['service_id'])
-            d += datetime.timedelta(days=1)
-    for e in exc:
-        try: d = fecha(e['date'])
-        except (KeyError, ValueError): continue
-        if e.get('exception_type') == '1': activos[d].add(e['service_id'])
-        elif e.get('exception_type') == '2': activos[d].discard(e['service_id'])
-    # Solo los días de ahora en adelante (unos meses): el horario que vale hoy
-    hoy = datetime.date.today()
-    por_tipo = {t: collections.Counter() for t in DIAS}
-    for d, ss in activos.items():
-        if not ss or d < hoy - datetime.timedelta(days=7) or d > hoy + datetime.timedelta(days=120): continue
-        por_tipo[DIAS[d.weekday()]][frozenset(ss)] += 1
-    if not any(por_tipo.values()):   # calendario viejo: todo el periodo
-        for d, ss in activos.items():
-            if ss: por_tipo[DIAS[d.weekday()]][frozenset(ss)] += 1
-    return {t: set(c.most_common(1)[0][0]) for t, c in por_tipo.items() if c}
-NORMALES = dias_normales()
-if NORMALES:
-    _gr, DIA_GRUPO = [], {}
-    for t in DIAS:
-        if t not in NORMALES: continue
-        ss = frozenset(NORMALES[t])
-        if ss not in _gr: _gr.append(ss)
-        DIA_GRUPO[t] = _gr.index(ss)
-    GRUPOS = [set(x) for x in _gr]
-else:
-    DIA_GRUPO, GRUPOS = {t: 0 for t in DIAS}, [None]
+import datetime
+ACTIVOS = DS.activos_por_dia(rd('calendar.txt') or [], rd('calendar_dates.txt') or [], {sv for sv, _, _ in viajes})
+_hoy = DS.hoy()
+NORMALES = DS.normales(ACTIVOS, _hoy - datetime.timedelta(days=7), _hoy + datetime.timedelta(days=120)) if ACTIVOS else None   # el horario que vale ahora
+GRUPOS, DIA_GRUPO = DS.grupos_de(NORMALES)
+N_BASE = len(GRUPOS)
+ESP, FICHAS, ESP_DE, ESP_A = DS.especiales(ACTIVOS, NORMALES, [(sv, d, ps[0][1]) for sv, d, ps in viajes])
+for fi_, ss_ in FICHAS.items(): DIA_GRUPO[fi_] = len(GRUPOS); GRUPOS.append(ss_)
+if ESP_DE: print(f'Días especiales hasta {ESP_A}:', ', '.join(f'{k} {v}' for k, v in ESP.items()) or 'ninguno')
 
 def mediana(v):
     v = sorted(v); n = len(v)
@@ -154,7 +126,7 @@ for k in principales:
             dd = s0 - prev; prev = s0
             enc.append(dd if (de == 0 and ha == len(cn) - 1) else [dd, de, ha])
         v_g.append(enc)
-    horarios[f'M1|{sen}'] = {'m': off, 'v': v_g}
+    horarios[f'M1|{sen}'] = {'m': off, 'v': DS.compactar(v_g, N_BASE)}
 
 usadas = {s for k in principales for s in canon[k]}
 estaciones = []
@@ -168,7 +140,7 @@ fmt = lambda t: f'{t[:4]}-{t[4:6]}-{t[6:]}' if t and len(t) == 8 else ''
 out = {'generado': fmt(feed.get('feed_start_date', '')), 'caduca': fmt(feed.get('feed_end_date', '')),
        'linea': {'numero': 'M1', 'nombre': 'Metro de Sevilla · ' + ' '.join((r.get('route_long_name') or r.get('route_short_name') or 'Línea 1').split()), 'color': color, 'metro': True},
        'estaciones': sorted(estaciones, key=lambda e: e['codigo']), 'recorridos': recorridos,
-       'horarios': {'dias': DIA_GRUPO, 'l': horarios}}
+       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios}}
 if len(estaciones) < 5: sys.exit('Muy pocas estaciones: algo raro')
 open(OUT, 'w', encoding='utf8').write('/* Metro de Sevilla (GTFS oficial, Punto de Acceso Nacional): estaciones, recorrido y horario. */\nwindow.BUSSEV_METRO=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
-print(f"Metro: {len(estaciones)} estaciones, sentidos {[len(canon[k]) for k in principales]}, viajes por tipo de día {[len(x) for x in horarios['M1|1']['v']]}, tipos de día {DIA_GRUPO}, {os.path.getsize(OUT) // 1024} KB.")
+print(f"Metro: {len(estaciones)} estaciones, sentidos {[len(canon[k]) for k in principales]}, viajes por tipo de día {[len(x) for x in horarios['M1|1']['v'] if not isinstance(x, int)]}, tipos de día {DIA_GRUPO}, {os.path.getsize(OUT) // 1024} KB.")

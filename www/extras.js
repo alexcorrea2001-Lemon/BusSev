@@ -84,7 +84,7 @@ const avisos = {
     if (plugin('BusSevViaje')) {
       try {
         await native('BusSevViaje', 'vigilarLlegada', { id, codigo: a.codigo, parada: a.parada, linea: a.linea, destino: a.destino, antes: a.antes, at, sonido: settings.sonidoAviso || 'sistema' });
-        window.anio?.apuntar?.('aviso', { codigo: a.codigo, linea: a.linea });
+        if (!a.id) window.anio?.apuntar?.('aviso', { codigo: a.codigo, linea: a.linea });
         vigilado = true;
       } catch { /* se usa la notificación de siempre */ }
     }
@@ -311,9 +311,7 @@ const bajada = {
   actual() { return store.get('bajada', null); },
   /* Paradas desde donde subes hasta donde bajas, en orden */
   tramo(k, desde, hasta) {
-    const seq = esTren(k)
-      ? ((esMetro(k) ? window.BUSSEV_METRO : window.BUSSEV_CERCANIAS)?.recorridos || []).filter((r) => `${r[1]}|${r[2]}` === k).sort((a, b) => a[3] - b[3]).map((r) => r[0])
-      : (indiceRecorridos().seqs.get(k) || []);
+    const seq = secuenciaDe(k);
     const i = seq.indexOf(String(desde));
     const j = seq.indexOf(String(hasta), i + 1);
     if (i < 0 || j < 0) return null;
@@ -463,8 +461,8 @@ window.bajadaHTML = bajadaHTML;
 /* ---------- Pantalla «Viaje en curso»: las paradas que quedan se van marcando solas ---------- */
 /* Minutos aproximados entre dos posiciones del recorrido (horario oficial; si no, 1,6 min por parada) */
 function minutosEntre(k, i, j) {
-  const e = horarioDe(k)?.e;
-  if (e?.m && e.m[i] != null && e.m[j] != null) return Math.max(0, e.m[j] - e.m[i]);
+  const m = horarioDe(k)?.m;
+  if (m && m[i] != null && m[j] != null) return Math.max(0, m[j] - m[i]);
   return Math.max(0, j - i) * 1.6;
 }
 /* ¿Por qué parada va? La más cercana de las que quedan (nunca hacia atrás), si está a menos de 150 m */
@@ -495,16 +493,13 @@ views.viaje = (el) => {
   const pintar = () => {
     const b = bajada.actual();
     if (!b?.paradas?.length) {
-      el.innerHTML = backHead('<div class="grow"><h2>Viaje en curso</h2></div>') + emptyHTML(ICON.route, 'No vas en ningún autobús', 'Toca un autobús en una parada y elige «Me subo a este: avísame al bajar».');
+      setHTML(el, backHead('<div class="grow"><h2>Viaje en curso</h2></div>') + emptyHTML(ICON.route, 'No vas en ningún autobús', 'Toca un autobús en una parada y elige «Me subo a este: avísame al bajar».'));
       $('.back-btn', el).onclick = goBack;
       return;
     }
     const l = lineaFor(b.linea), act = b.actual || 0, ult = b.paradas.length - 1, quedan = ult - act;
     // Posición de la parada de subida en el recorrido completo (para el horario)
-    if (b.inicioIdx == null && b.k) {
-      const seq = indiceRecorridos().seqs.get(b.k) || [];
-      b.inicioIdx = Math.max(0, seq.indexOf(b.paradas[0].codigo));
-    }
+    if (b.k) b.inicioIdx = Math.max(0, secuenciaDe(b.k).indexOf(b.paradas[0].codigo));
     const min = Math.round(minutosEntre(b.k, act + (b.inicioIdx || 0), ult + (b.inicioIdx || 0)));
     const hora = new Date(Date.now() + min * 60000).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
     setHTML(el, `<div class="stack">${backHead(`<div class="grow"><h2>Viaje en curso</h2><p>Te aviso con vibración al acercarte, aunque bloquees el móvil.</p></div>`)}
@@ -592,10 +587,10 @@ const planner = (() => {
     const D = window.BUSSEV_DATA;
     // El metro y Cercanías entran como líneas más (M1, RC1…), con sus estaciones como paradas. Solo si los quieres usar.
     const M = settings.rutaMetro === true ? window.BUSSEV_METRO : null, C = settings.rutaRenfe === true ? window.BUSSEV_CERCANIAS : null;
-    const todas = [...D.paradas, ...(M?.estaciones || []), ...(C?.estaciones || [])];
+    const todas = [...D.paradas, ...(window.BusSevBackend?.paradasNuevas?.() || []), ...(M?.estaciones || []), ...(C?.estaciones || [])];
     const pos = new Map(todas.map((p) => [p.codigo, [p.latitud, p.longitud]]));
     const seqs = new Map();       // "linea|sentido" -> [codigos]
-    for (const [cod, lin, s, orden] of [...D.recorridos, ...(M?.recorridos || []), ...(C?.recorridos || [])]) {
+    for (const [cod, lin, s, orden] of [...recorridosHoy(), ...(M?.recorridos || []), ...(C?.recorridos || [])]) {
       const k = `${lin}|${s}`;
       if (!seqs.has(k)) seqs.set(k, []);
       seqs.get(k).push([orden, cod]);
@@ -624,7 +619,7 @@ const planner = (() => {
     idx = { pos, seqs, porParada, cerca, clave: claveIdx() };
     return idx;
   }
-  const claveIdx = () => `${settings.rutaMetro === true && !!window.BUSSEV_METRO}|${settings.rutaRenfe === true && !!window.BUSSEV_CERCANIAS}`;
+  const claveIdx = () => `${settings.rutaMetro === true && !!window.BUSSEV_METRO}|${settings.rutaRenfe === true && !!window.BUSSEV_CERCANIAS}|${_recVer}`;
   const indice = () => (idx && idx.clave === claveIdx() ? idx : build());
   const ANDAR = 75;      // metros por minuto
   const PARADA = 1.6;    // minutos por parada, aproximado
@@ -638,20 +633,10 @@ const planner = (() => {
   }
   /* Primer viaje de una línea que pasa por la posición i a partir del minuto «desde» y llega a la j.
      undefined = esa línea no tiene horario (se calcula como antes); null = hoy ya no pasa ninguno. */
-  const viajesCache = new Map();
-  function pasoTras(H, g, k, i, j, desde, cuando) {
-    const hd = horarioDe(k, cuando);
-    const e = hd?.e;
-    g = hd?.g;
-    if (!e || g == null || e.m?.[i] == null || e.m?.[j] == null) return undefined;
-    const ck = `${k}#${g}`;
-    if (!viajesCache.has(ck)) {
-      let s0 = 0; const ult = e.m.length - 1;
-      viajesCache.set(ck, (e.v?.[g] || []).map((x) => { const [d, a, b] = Array.isArray(x) ? x : [x, 0, ult]; s0 += d; return [s0, a, b]; }));
-    }
-    for (const [s0, a, b] of viajesCache.get(ck)) {
-      if (a <= i && b >= j && s0 + e.m[i] >= desde) return { sube: s0 + e.m[i], baja: s0 + e.m[j] };
-    }
+  function pasoTras(k, i, j, desde, cuando) {
+    const h = horarioDe(k, cuando);
+    if (!h || h.m[i] == null || h.m[j] == null) return undefined;
+    for (const [s0, a, b] of h.viajes) if (a <= i && b >= j && s0 + h.m[i] >= desde) return { sube: s0 + h.m[i], baja: s0 + h.m[j] };
     return null;
   }
   function buscar(origen, destino, cuando = new Date(), lejos = false) {
@@ -690,13 +675,12 @@ const planner = (() => {
     let sinServicio = 0;
     if (H?.l || window.BUSSEV_METRO) {
       const ahora = minutoServicio(cuando);
-      const g = H?.dias?.[tipoHorarioHoy(cuando)];
       const conHora = [];
       for (const r of res) {
         let t = ahora + r.andar[0] / ANDAR, ok = true, sale = null;
         for (const [n, tr] of r.tramos.entries()) {
           if (n === 1) t += (r.cambio || 0) / ANDAR + 1;
-          const p = pasoTras(H, g, tr.k, tr.i, tr.j, t, cuando);
+          const p = pasoTras(tr.k, tr.i, tr.j, t, cuando);
           if (p === null) { ok = false; break; }
           if (p === undefined) { t += (n ? CAMBIO : 0) + tr.n * PARADA; continue; }   // línea sin horario: lo de antes
           if (n === 0) sale = p.sube;
@@ -1128,6 +1112,9 @@ const copia = {
     const fv = (Array.isArray(o.favs) ? o.favs : []).filter((f) => /^\d{1,7}$/.test(f?.codigo)).slice(0, 60).map((f) => ({
       codigo: f.codigo, nombre: txt(f.nombre, 100), alias: txt(f.alias, 30), color: hex(f.color),
       lineas: Array.isArray(f.lineas) ? f.lineas.filter((l) => /^[A-Za-z0-9]{1,8}$/.test(l)).slice(0, 20) : null,
+      // Cómo la tienes puesta (antes se perdía al restaurar)
+      emoji: claveIcono(typeof f.emoji === 'string' ? f.emoji : ''), estilo: ESTILOS_FAV.some(([k]) => k === f.estilo) ? f.estilo : 'clasico', grupo: txt(f.grupo, 24).trim(),
+      compacta: f.compacta === true, ocultarDir: f.ocultarDir === true, animar: f.animar === true,
     }));
     const cards = (Array.isArray(o.cards) ? o.cards : []).filter((c) => /^\d{12}$/.test(c?.num)).slice(0, 10).map((c) => ({
       num: c.num, name: txt(c.name, 24), color: hex(c.color), tipo: tipoPorId(c.tipo) ? c.tipo : '', precio: num(c.precio), aviso: num(c.aviso),
@@ -1139,15 +1126,25 @@ const copia = {
       holo: ['holo', 'cosmos', 'rayado'].includes(c.holo) ? c.holo : c.brillo === true ? 'holo' : '',
       holoFuerza: Math.max(20, Math.min(90, Number(c.holoFuerza) || 48)),
       purpurina: c.purpurina === true,
+      ...(c.avisoSaldo && num(c.avisoSaldo.importe) ? { avisoSaldo: { on: c.avisoSaldo.on === true, importe: num(c.avisoSaldo.importe) } } : {}),
+      ...(Array.isArray(c.avisoCaducidad?.dias) ? { avisoCaducidad: { on: c.avisoCaducidad.on === true, dias: c.avisoCaducidad.dias.filter((x) => DIAS_CAD.includes(x)) } } : {}),
       historial: (Array.isArray(c.historial) ? c.historial : []).filter((x) => Array.isArray(x) && Number.isFinite(x[0]) && x[0] > 1.5e12 && x[0] < Date.now() + 864e5 && Number.isFinite(x[1]) && x[1] >= 0 && x[1] < 1000).slice(-200).map((x) => [Math.round(x[0]), Math.round(x[1] * 100) / 100]),
     }));
     const s = {};
     const S = o.settings || {};
-    if (['auto', 'light', 'dark'].includes(S.theme)) s.theme = S.theme;
-    if (PALETTES[S.color]) s.color = S.color;
-    if ([0, 30, 60].includes(S.refresh)) s.refresh = S.refresh;
-    if (typeof S.liveLines === 'boolean') s.liveLines = S.liveLines;
-    if (['oscuro', 'claro', 'tema'].includes(S.mapStyle)) s.mapStyle = S.mapStyle;
+    // Todos los ajustes, comprobando uno a uno que el valor existe. No entran la dirección de saldo propia (podría mandar
+    // tu número de tarjeta a otro sitio) ni el icono de la app (lo guarda Android).
+    const uno = (...v) => (x) => v.includes(x), hora = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+    const VALE = {
+      theme: uno('auto', 'light', 'dark'), color: (x) => Object.keys(PALETTES).includes(x), fondo: (x) => x === '' || Object.keys(FONDOS).includes(x), tematica: (x) => Object.keys(TEMATICAS).includes(x),
+      letra: uno('atkinson', 'nunito', 'lexend'), mapStyle: uno('oscuro', 'claro', 'tema', 'satelite'), refresh: (x) => x === 0 || (Number.isInteger(x) && x >= REFRESH_MIN && x <= REFRESH_MAX),
+      ahorroBateria: uno('auto', 'siempre', 'nunca'), ahorroDatos: uno('auto', 'siempre', 'nunca'), avisosTussam: uno('mias', 'todas', 'no'), revisarCada: uno(0, 1, 3, 6),
+      silencioDesde: hora, silencioHasta: hora, sonidoAviso: (x) => SONIDOS_AVISO.some(([k]) => k === x), escalaTexto: uno(1, 1.22, 1.35, 1.5),
+    };
+    const SI_NO = /^(mapa(Sevici|Paradas|Calles|Sitios|Renfe|Recorridos|Metro)|ruta(Renfe|Metro|Bici)|favsAndar)$/;
+    for (const [k, v] of Object.entries(S)) {
+      if (VALE[k] ? VALE[k](v) : typeof v === 'boolean' && (typeof DEFAULTS[k] === 'boolean' || SI_NO.test(k))) s[k] = v;
+    }
     const fotos = {};
     for (const [k, v] of Object.entries(o.fotos || {})) if (/^\d{12}$/.test(k) && typeof v === 'string' && v.length < 900_000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v)) fotos[k] = v;
     return { favs: fv, cards, settings: s, fotos, anio: o.anio && typeof o.anio === 'object' ? o.anio : null };

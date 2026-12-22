@@ -265,6 +265,21 @@ ghLimite = false;
 // Cerca: minutos andando
 assert.match(ev(`stopCardHTML({ codigo: '1', nombre: 'X' }, { tiempos: [], status: 'ok', distancia: 300 })`), /🚶 5 min \(300 m\)/);
 
+// «Viaje en curso» se puede cerrar y volver a abrir (antes, la segunda vez salía en blanco)
+a.w.localStorage.setItem('bussev.bajada', JSON.stringify(ev(`(() => { const s = secuenciaDe('27|1'); return { linea: '27', k: '27|1', destino: 'Final', at: Date.now(), hasta: Date.now() + 36e5, inicio: Date.now(), paradas: bajada.tramo('27|1', s[3], s[8]) }; })()`)));
+for (let v = 0; v < 2; v++) {
+  await a.ir('#viaje', 500); assert.ok(a.$('#view-viaje #vj-comp'), `viaje, vez ${v + 1}`); assert.equal(a.w.document.querySelectorAll('.vj-lista li').length, 6);
+  await a.ir('#favoritas', 400);
+}
+a.w.localStorage.removeItem('bussev.bajada');
+// Corregir la hora de un aviso no es poner otro: «Tu año» lo cuenta una sola vez
+const nAv = () => ev(`(store.get('anio', {})[String(new Date().getFullYear())] || {}).avisos || 0`), n0 = nAv();
+await ev(`avisos.programar({ codigo: '194', parada: 'X', linea: '27', destino: 'Y', antes: 3, minutos: 12 })`);
+const dado = ev(`avisos.list().at(-1)`);
+await ev(`avisos.programar({ ...avisos.list().at(-1), minutos: 9 })`);
+assert.equal(ev(`avisos.list().filter((x) => x.id === ${dado.id}).length`), 1);
+assert.ok(nAv() - n0 <= 1, 'un aviso, una vez: ' + (nAv() - n0));
+
 assert.equal(a.errores.length, 0, a.errores.join('\n').slice(0, 2000));
 a.cerrar();
 

@@ -48,7 +48,7 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
   enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea; se apaga en
   *Ajustes → Apariencia* si no la quieres. Así tus paradas se ven casi desde el principio.
 - Te avisa de lo que importa hoy: **buses nocturnos** (plegados, se abren cuando quieres), **servicios especiales**
-  (Feria, Semana Santa), **festivos y fines de semana**, **saldo bajo** o **tarjeta a punto de caducar**, y si estás
+  (Feria, Semana Santa), **festivos, fines de semana y días con horario especial** (Nochebuena, Nochevieja…), **saldo bajo** o **tarjeta a punto de caducar**, y si estás
   **sin conexión**. Si ese día no hay ningún autobús (de noche, o TUSSAM no responde), lo dice claro en vez de dejar la lista vacía.
 - Los **avisos de llegada** que tienes puestos, con su hora y el anillo de lo que falta, para quitarlos de un toque.
 - El aviso de TUSSAM también sale dentro de cada parada a la que le toca.
@@ -75,7 +75,8 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - Si TUSSAM no da tiempos, te enseña los **próximos según el horario oficial**.
 - TUSSAM quita al autobús de la lista cuando llega a la parada. Si lo veías «Llegando» y desaparece, sale un minuto
   como **«Acaba de llegar»** (en la lista y en el mapa), para que no parezca que el siguiente es el que está parado.
-- **Horario en esta parada**: todos los pasos del día de cada línea, según el horario oficial (GTFS).
+- **Horario en esta parada**: primer y último paso de hoy de cada línea y cada cuánto pasa, según el horario oficial
+  (GTFS) y con las paradas que TUSSAM da hoy: si hay un desvío, la parada nueva también tiene su horario (calculado).
 - **Mapa** con la parada, los autobuses que vienen y el camino que les queda (también en pantalla completa).
 - Avisos de TUSSAM que afectan a la parada y si es **accesible** para silla de ruedas (♿).
 - **Lectura en voz alta** de los tiempos (si la activas, también al abrir la parada).
@@ -112,6 +113,7 @@ Te dice qué coger para ir de un sitio a otro: **directo o con transbordo**, ord
   tu ubicación. Guarda los **sitios recientes**.
 - **Combinar con** (se activa en casillas, apagado de serie): **Metro** (Línea 1), **Cercanías Renfe** (C1 a C5) y
   **bici Sevici** (con las bicis y los huecos libres en ese momento).
+- Usa las **paradas de hoy**: si TUSSAM ha cambiado una línea por un desvío, no te manda a una parada sin servicio.
 - Cada opción explica los tramos andando, en bus, metro o tren, con horas de salida y llegada.
 
 <p align="center"><img src="docs/capturas/como-llegar.jpg" alt="Cómo llegar" width="260"></p>
@@ -286,8 +288,8 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - Cada cuánto **se actualizan los tiempos** y si ver los **autobuses en directo** en el mapa.
 - **Accesibilidad**: **modo sencillo** (solo lo esencial y botones grandes), tamaño del texto, botones más grandes,
   alto contraste, menos animaciones, vibración y **lectura en voz alta** (también al abrir una parada).
-- **Tus datos**: **copia de seguridad** de favoritas, tarjetas y ajustes en un archivo, para pasarlo a
-  otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
+- **Tus datos**: **copia de seguridad** de favoritas (con su aspecto), tarjetas (con sus avisos) y todos los ajustes en un
+  archivo, para pasarlo a otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
 - **Actualizaciones**: busca, descarga e instala la versión nueva desde la propia app, y te enseña sus novedades:
   también, cuando la revisión diaria trae datos nuevos de TUSSAM, **qué líneas cambian de
   recorrido, de paradas o de horario** y **cuáles cambian de calle en el mapa**. Cada publicación en *Releases*
@@ -396,7 +398,7 @@ no responde, se usa el `geojson/lineas.json` que lleva el repositorio. Para forz
 `TUSSAM_LINEAS_ITEM` (el identificador del item en ArcGIS Online).
 
 ### Paradas y recorridos: se actualizan solos
-Los horarios oficiales de TUSSAM (GTFS) se descargan **solos** cada vez que GitHub compila la app
+Los horarios oficiales de TUSSAM (GTFS) se descargan **solos** cada día en GitHub
 (`scripts/actualizar_datos.sh`), de dos fuentes por orden:
 1. El **Punto de Acceso Nacional** del Ministerio de Transportes (donde los publica TUSSAM).
 2. **Mobility Database**, que es una copia del anterior.
@@ -404,7 +406,13 @@ Los horarios oficiales de TUSSAM (GTFS) se descargan **solos** cada vez que GitH
 Solo se usan si el archivo está completo y es igual o más reciente que el que ya hay; si no, se queda el anterior
 y la compilación sigue. Los datos nuevos (y el trazado oficial) también se guardan en el repositorio.
 
-Además, **cada día** (workflow *Datos por internet*, `.github/workflows/datos.yml`) GitHub mira si TUSSAM, Metro o
+**Días especiales.** El calendario oficial dice qué servicio circula cada fecha. `scripts/dias_servicio.py` compara el de cada
+día con el normal de ese día de la semana: si un jueves circula como un domingo, o con un horario que no es de ningún día
+(24, 25 y 31 de diciembre, puentes…), se apunta la fecha y la app usa ese horario en la línea, la parada y Cómo llegar.
+Lo mismo para el Metro y Cercanías, cada uno con su calendario. Fuera de las fechas que cubre, vale la regla de siempre:
+festivo = domingo (también el lunes siguiente si el festivo cae en domingo).
+
+**Cada día** (workflow *Datos por internet*, `.github/workflows/datos.yml`) GitHub mira si TUSSAM, Metro o
 Renfe han publicado horarios o recorridos nuevos (por ejemplo, cuando una línea cambia de recorrido). Si los hay, los
 descarga, recalcula los recorridos por calle, pasa las comprobaciones automáticas y los guarda en el repositorio. Si
 alguna comprobación falla, no se publica nada. **No compila ninguna APK por esto**: la APK solo se compila cuando

@@ -137,6 +137,8 @@ function festivosDe(y) {
   const s = new Set(FESTIVOS_FIJOS.map((m) => `${y}-${m}`));
   const p = pascua(y), sem = (n) => claveDia(new Date(p.getFullYear(), p.getMonth(), p.getDate() + n));
   s.add(sem(-3)); s.add(sem(-2)); // Jueves y Viernes Santo
+  // En Andalucía, el festivo que cae en domingo pasa al lunes
+  for (const m of FESTIVOS_FIJOS) { const [mm, dd] = m.split('-').map(Number), f = new Date(y, mm - 1, dd); if (f.getDay() === 0) s.add(claveDia(new Date(y, mm - 1, dd + 1))); }
   return s;
 }
 function tipoDia(d = new Date()) {
@@ -147,10 +149,22 @@ function tipoDia(d = new Date()) {
 /* Primer y último autobús de HOY (laborable, sábado, o domingo/festivo), del horario oficial de un día normal.
    La madrugada cuenta como el día anterior (como hace TUSSAM: el búho de las 2:00 del sábado es del viernes). */
 const DIAS_HORARIO = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];   // como getDay(): 0 = domingo
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const NOMBRE_TIPO = { lun: '', mar: '', mie: '', jue: '', vie: '', lab: '', sab: 'Sábados', dom: 'Domingos y festivos' };
-function tipoHorarioHoy(d = new Date()) {
-  const dia = new Date(d.getTime() - 4 * 3600_000);
-  return tipoDia(dia) === 'festivo' ? 'dom' : DIAS_HORARIO[dia.getDay()];
+/* Qué horario toca un día: 'lun'…'dom', o una ficha de día especial ('e1', 'v2'…) si el calendario oficial de TUSSAM
+   dice que ese día circula otra cosa (24, 25 y 31 de diciembre, Reyes, puentes, Feria…). D es quien trae el calendario:
+   los datos de TUSSAM, los horarios por parada, el metro o Cercanías (cada uno tiene el suyo). */
+function tipoHorarioHoy(d = new Date(), D = window.BUSSEV_DATA) {
+  const dia = new Date(d.getTime() - 4 * 3600_000), f = claveDia(dia), sem = DIAS_HORARIO[dia.getDay()];
+  if (D?.espDe && f >= D.espDe && f <= D.espA) return D.esp?.[f] || sem;
+  return tipoDia(dia) === 'festivo' ? 'dom' : sem;   // sin calendario para ese día: la regla de siempre
+}
+const esEspecial = (t) => /^e\d/.test(t || '');   // las 'v…' solo cambian algún viaje: no merece avisar
+const DIAS_CON_NOMBRE = { '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja', '01-01': 'Año Nuevo', '01-05': 'víspera de Reyes', '01-06': 'Reyes' };
+const nombreDelDia = (d) => DIAS_CON_NOMBRE[claveDia(d).slice(5)] || '';
+function nombreTipo(t, d = new Date()) {
+  if (!esEspecial(t)) return NOMBRE_TIPO[t] || '';
+  return `Horario especial de ${nombreDelDia(new Date(d.getTime() - 4 * 3600_000)) || 'hoy'}`;
 }
 function horasHoy(l, sentido = 1, d = new Date()) {
   const t = tipoHorarioHoy(d), par = l?.horario?.[t]?.[sentido - 1];
@@ -184,7 +198,7 @@ function textoUltimo(h) {
 /* ---------- Horario de cada parada (www/horarios.js) ----------
    El GTFS oficial dice a qué hora sale cada viaje de cabecera y cuánto tarda hasta cada parada: con eso se sabe
    a qué hora pasa por TU parada (no solo a qué hora sale de cabecera). El archivo se carga solo cuando hace falta. */
-let _horP = null, _recIdx = null;
+let _horP = null, _recIdx = null, _recVer = 0;
 function cargarHorarios() {
   if (window.BUSSEV_HORARIOS) return Promise.resolve(window.BUSSEV_HORARIOS);
   if (_horP) return _horP;
@@ -231,11 +245,57 @@ function cargarCercanias() {
 const esMetro = (k) => /^M1(\||$)/.test(String(k || ''));
 const esCercanias = (k) => /^R[A-Z0-9]+(\||$)/.test(String(k || ''));
 const esTren = (k) => esMetro(k) || esCercanias(k);
-/* Horario de una línea|sentido (bus, metro o Cercanías) para un día: { e: {m, v}, g: grupo del día } */
+/* Paradas de una línea|sentido, en orden, como están hoy (también metro y Cercanías) */
+function secuenciaDe(k) {
+  if (!esTren(k)) return indiceRecorridos().seqs.get(k) || [];
+  return ((esMetro(k) ? window.BUSSEV_METRO : window.BUSSEV_CERCANIAS)?.recorridos || []).filter((r) => `${r[1]}|${r[2]}` === k).sort((a, b) => a[3] - b[3]).map((r) => r[0]);
+}
+/* Horario de una línea|sentido (bus, metro o Cercanías) para un día: { m: minutos hasta cada parada, viajes: [[sale de
+   cabecera, primera parada que hace, última]] }. null si no hay horario de esa línea o no encaja con sus paradas de hoy. */
+const _horCache = new Map();
 function horarioDe(k, d = new Date()) {
   const H = esMetro(k) ? window.BUSSEV_METRO?.horarios : esCercanias(k) ? window.BUSSEV_CERCANIAS?.horarios : window.BUSSEV_HORARIOS;
-  if (!H?.l?.[k]) return null;
-  return { e: H.l[k], g: H.dias?.[tipoHorarioHoy(d)] };
+  const e = H?.l?.[k];
+  if (!e?.m) return null;
+  let t = tipoHorarioHoy(d, H);
+  if (H.dias?.[t] == null) t = tipoDia(new Date(d.getTime() - 4 * 3600_000)) === 'festivo' ? 'dom' : DIAS_HORARIO[new Date(d.getTime() - 4 * 3600_000).getDay()];
+  const g = H.dias?.[t];
+  if (g == null) return null;
+  const ck = `${k}#${g}`, c = _horCache.get(ck);
+  if (c && c.e === e) return c.r;
+  let v = e.v?.[g];
+  if (typeof v === 'number') v = e.v[v];   // igual que otro día: solo se guarda su número
+  const ult = e.m.length - 1;
+  let s0 = 0;
+  const viajes = (v || []).map((x) => { const [dd, a, b] = Array.isArray(x) ? x : [x, 0, ult]; s0 += dd; return [s0, a, b]; });
+  const r = esTren(k) ? { m: e.m, viajes } : ajustarHorario(k, { m: e.m, viajes });
+  _horCache.set(ck, { e, r });
+  return r;
+}
+/* El horario oficial va con las paradas de siempre. Si TUSSAM ha dado hoy otras (desvío, recorrido nuevo), se pasa a las
+   de hoy: las que siguen conservan su minuto y a las nuevas se les calcula el suyo entre la de antes y la de después. */
+function ajustarHorario(k, h) {
+  const hoy = secuenciaDe(k), base = basesRecorrido().get(k) || [];
+  if (!hoy.length || hoy === base || (hoy.length === base.length && hoy.every((c, i) => c === base[i]))) return h;
+  if (base.length !== h.m.length) return null;
+  // Emparejar las dos listas sin perder el orden (la subsecuencia común más larga)
+  const n = hoy.length, m = base.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = hoy[i] === base[j] && h.m[j] != null ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  if (L[0][0] < 2 || L[0][0] < n * 0.4) return null;   // recorrido demasiado distinto: mejor sin horario que con uno inventado
+  const map = new Array(n).fill(-1);
+  for (let i = 0, j = 0; i < n && j < m;) {
+    if (hoy[i] === base[j] && h.m[j] != null) { map[i] = j; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+  }
+  const min = map.map((j) => (j >= 0 ? h.m[j] : null)), con = map.map((j, i) => (j >= 0 ? i : -1)).filter((i) => i >= 0);
+  for (let q = 0; q + 1 < con.length; q++) for (let i = con[q] + 1; i < con[q + 1]; i++) min[i] = min[con[q]] + (min[con[q + 1]] - min[con[q]]) * (i - con[q]) / (con[q + 1] - con[q]);
+  for (let i = con[0] - 1; i >= 0; i--) min[i] = min[i + 1] - 1.6;
+  for (let i = con[con.length - 1] + 1; i < n; i++) min[i] = min[i - 1] + 1.6;
+  const viajes = [];
+  for (const [s0, a, b] of h.viajes) {
+    const a2 = a === 0 ? 0 : map.findIndex((j) => j >= a), b2 = b === m - 1 ? n - 1 : map.reduce((r, j, i) => (j >= 0 && j <= b ? i : r), -1);
+    if (a2 >= 0 && b2 > a2) viajes.push([s0, a2, b2]);
+  }
+  return { m: min.map((x) => Math.round(x)), viajes };
 }
 /* Datos de una línea, también del metro */
 const lineaInfo = (n) => (esCercanias(n) ? (window.BUSSEV_CERCANIAS?.lineas || []).find((l) => l.numero === String(n)) : null)
@@ -253,20 +313,36 @@ function pasosMetro(codigo, d = new Date()) {
     const [lin, sen] = [k.split('|')[0], Number(k.split('|')[1])];
     const seq = M.recorridos.filter((r) => r[1] === lin && r[2] === sen).sort((a, b) => a[3] - b[3]).map((r) => r[0]);
     const o = seq.indexOf(codigo), h = horarioDe(k, d);
-    if (o < 0 || o === seq.length - 1 || !h || h.g == null || h.e.m[o] == null) continue;
-    const ult = h.e.m.length - 1;
-    let s0 = 0; const mins = [];
-    for (const x of h.e.v[h.g] || []) { const [dd, a, b] = Array.isArray(x) ? x : [x, 0, ult]; s0 += dd; if (o >= a && o < b) mins.push(s0 + h.e.m[o]); }
+    if (o < 0 || o === seq.length - 1 || !h || h.m[o] == null) continue;
+    const mins = h.viajes.filter(([, a, b]) => o >= a && o < b).map(([s0]) => s0 + h.m[o]);
     const prox = mins.filter((m) => m >= ahora).slice(0, 3);
     out.push({ linea: lin, sentido: sen, destino: estacionMetro(seq[seq.length - 1])?.nombre || '', prox, ultimo: mins[mins.length - 1] });
   }
+  return out;
+}
+/* Paradas de cada línea|sentido tal y como vienen en los datos oficiales (sin desvíos): el horario va con estas */
+let _recBase = null, _recBaseDe = null;
+function basesRecorrido() {
+  const filas = window.BUSSEV_DATA?.recorridos;
+  if (_recBase && _recBaseDe === filas) return _recBase;
+  _recBase = new Map(); _recBaseDe = filas;
+  for (const [c, l, s, o] of filas || []) { const k = `${l}|${s}`; if (!_recBase.has(k)) _recBase.set(k, []); _recBase.get(k)[o] = c; }
+  return _recBase;
+}
+/* Recorridos de HOY: los oficiales, cambiando las líneas de las que TUSSAM ya ha dado sus paradas de ahora (desvíos y
+   recorridos nuevos). Los usan Cómo llegar, el horario de cada parada, «¿Dónde te bajas?» y los avisos por parada. */
+function recorridosHoy() {
+  const base = window.BUSSEV_DATA?.recorridos || [], vivas = window.BusSevBackend?.lineasVivas?.();
+  if (!vivas?.size) return base;
+  const out = base.filter((r) => !vivas.has(r[1]));
+  for (const filas of vivas.values()) for (const f of filas) out.push(f);
   return out;
 }
 /* codigo -> [[línea, sentido, posición]] y "línea|sentido" -> [códigos en orden] */
 function indiceRecorridos() {
   if (_recIdx) return _recIdx;
   const porParada = new Map(), seqs = new Map();
-  for (const [c, l, s, o] of window.BUSSEV_DATA?.recorridos || []) {
+  for (const [c, l, s, o] of recorridosHoy()) {
     const k = `${l}|${s}`;
     if (!seqs.has(k)) seqs.set(k, []);
     seqs.get(k)[o] = c;
@@ -283,23 +359,17 @@ function minutoServicio(d = new Date()) {
 }
 const hhmmDe = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
 /* Horas a las que pasa cada línea por una parada en un día (según el horario oficial). null si no hay horarios. */
-function pasosParada(codigo, d = new Date(), H = window.BUSSEV_HORARIOS) {
-  if (!H?.l) return null;
-  const g = H.dias?.[tipoHorarioHoy(d)];
+function pasosParada(codigo, d = new Date()) {
+  if (!window.BUSSEV_HORARIOS?.l) return null;
   const { porParada, seqs } = indiceRecorridos();
   const out = [];
   for (const [lin, sen, o] of porParada.get(String(codigo)) || []) {
-    const e = H.l[`${lin}|${sen}`], seq = seqs.get(`${lin}|${sen}`) || [];
-    if (!e || g == null || e.m?.[o] == null) continue;
+    const e = horarioDe(`${lin}|${sen}`, d), seq = seqs.get(`${lin}|${sen}`) || [];
+    if (!e || e.m[o] == null) continue;
     const ultimoIdx = e.m.length - 1;
     if (o === ultimoIdx && seq[0] !== seq[ultimoIdx]) continue;   // última parada: ahí se baja, no se coge
     const mins = [];
-    let s0 = 0;
-    for (const x of e.v?.[g] || []) {
-      const [dd, a, b] = Array.isArray(x) ? x : [x, 0, ultimoIdx];
-      s0 += dd;
-      if (o >= a && o < b || (o === b && b === ultimoIdx && o === 0)) mins.push(s0 + e.m[o]);
-    }
+    for (const [s0, a, b] of e.viajes) if (o >= a && o < b || (o === b && b === ultimoIdx && o === 0)) mins.push(s0 + e.m[o]);
     if (!mins.length) continue;
     mins.sort((a, b) => a - b);
     const fin = cache.paradaByCode?.get?.(seq[ultimoIdx]) || (window.BUSSEV_DATA?.paradas || []).find((p) => p.codigo === seq[ultimoIdx]);
@@ -340,7 +410,8 @@ function horarioParadaHTML(codigo, d = new Date()) {
   const pasos = pasosParada(codigo, d);
   if (!pasos || !pasos.length) return '';
   const ahora = minutoServicio(d);
-  const nombreDia = { lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo y festivo' }[tipoHorarioHoy(d)];
+  const tipoHoy = tipoHorarioHoy(d, window.BUSSEV_HORARIOS);
+  const nombreDia = { lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo y festivo' }[tipoHoy] || (esEspecial(tipoHoy) ? nombreTipo(tipoHoy, d).replace(/^H/, 'h') : DIAS_LARGOS[new Date(d.getTime() - 4 * 3600_000).getDay()]);
   const filas = pasos.map((p) => {
     const r = resumenPasos(p, ahora), l = lineaFor(p.linea);
     const ult = r.ultimo >= 1440 ? `${hhmmDe(r.ultimo)} (de madrugada)` : hhmmDe(r.ultimo);
@@ -353,13 +424,19 @@ function horarioParadaHTML(codigo, d = new Date()) {
     <ul class="h-lista">${filas}</ul>
     <p class="small muted">Horas a las que pasa por aquí según el horario oficial (aproximadas: con tráfico puede variar unos minutos).</p></details>`;
 }
-function servicioHoyHTML() {
-  const t = tipoDia();
-  if (t === 'laborable') return '';
+function servicioHoyHTML(d = new Date()) {
+  const medio = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12), dia = tipoDia(medio), tipo = tipoHorarioHoy(medio), nombre = nombreDelDia(medio);
+  const esp = esEspecial(tipo);
+  if (dia === 'laborable' && !esp && tipo !== 'dom' && tipo !== 'sab') return '';
+  const cab = (n) => n.charAt(0).toUpperCase() + n.slice(1);
   // Mismo formato que el botón «Ver avisos de TUSSAM»: icono en un círculo, título y una línea debajo
-  const [tit, sub] = t === 'festivo' ? ['Hoy es festivo', 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses']
-    : t === 'domingo' ? ['Horario de domingo', 'Horario reducido: pasan menos autobuses que entre semana']
-      : ['Horario de sábado', 'Distinto al de diario: algunas líneas pasan menos'];
+  const [tit, sub] = esp ? [nombre ? `${cab(nombre)}: horario especial` : dia === 'festivo' ? 'Hoy es festivo: horario especial' : 'Hoy hay horario especial', 'TUSSAM cambia las horas: mira el primer y el último autobús de tu línea']
+    : dia === 'festivo' ? ['Hoy es festivo', tipo === 'dom' ? 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses' : tipo === 'sab' ? 'TUSSAM va con horario de sábado' : 'TUSSAM va con su horario normal']
+      : dia === 'domingo' ? ['Horario de domingo', 'Horario reducido: pasan menos autobuses que entre semana']
+        : dia === 'sabado' && tipo === 'dom' || dia === 'laborable' && tipo === 'dom' ? ['Hoy, horario de domingo', 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses']
+          : dia === 'laborable' ? ['Hoy, horario de sábado', 'TUSSAM va hoy con el horario de los sábados']
+            : ['Horario de sábado', 'Distinto al de diario: algunas líneas pasan menos'];
+  const t = esp ? 'festivo' : dia === 'laborable' ? (tipo === 'dom' ? 'domingo' : 'sabado') : dia;
   const ico = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>';
   return `<div class="av-boton dia-aviso-v2 dia-${t}"><span class="av-ico av-ico-info">${ico}</span><span class="av-txt"><b>${tit}</b><small>${sub}</small></span></div>`;
 }
@@ -767,6 +844,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('.tabbar a, .btn, .seg button, .chip, .back-btn, .icon-btn')) vibrar(6);
 }, true);
 /* Cambia el contenido solo si ha cambiado (evita parpadeos y trabajo de más) */
+/* Solo cambia la pantalla si el contenido es otro. Quien vacíe el elemento por su cuenta tiene que borrar también __h. */
 function setHTML(el, html) { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } }
 
 const REFRESH_LINE_MIN = 30_000;
@@ -934,6 +1012,7 @@ function getRuta(numero) {
 window.addEventListener('bussev-linea', (e) => {
   const n = e.detail?.numero;
   if (n == null) return;
+  _recIdx = null; _recVer++; _horCache.clear();   // Cómo llegar y los horarios se rehacen con las paradas de hoy
   cache.rutas.delete(n);
   getRuta(n).then((ruta) => { for (const p of Object.values(ruta).flat()) if (!cache.paradaByCode.has(p.codigo)) cache.paradaByCode.set(p.codigo, p); }).catch(() => null);
 });
@@ -3331,9 +3410,9 @@ views.linea = (el, numero) => {
       const pintarHorarioLinea = () => {
         const stops = ruta[sentido] || [];
         const h = horasHoy(l, sentido);
-        const pre = NOMBRE_TIPO[h.tipo] ? `${NOMBRE_TIPO[h.tipo]}: ` : '';
+        const nt = nombreTipo(h.tipo), pre = nt ? `${nt}: ` : '';
         $('#l-horario', el).textContent = h.ini && h.fin ? `${pre}primer bus ${h.ini} · ${textoUltimo(h).txt} · ${stops.length} paradas`.replace(/^p/, 'P')
-          : h.noHoy ? `${NOMBRE_TIPO[h.tipo] || 'Hoy'}: no circula · ${stops.length} paradas` : `${stops.length} paradas`;
+          : h.noHoy ? `${nt || 'Hoy'}: no circula · ${stops.length} paradas` : `${stops.length} paradas`;
       };
       const draw = () => {
         pintarHorarioLinea();
@@ -4388,7 +4467,7 @@ function mostrar(name, arg) {
   document.querySelectorAll('.view').forEach((v) => { v.hidden = true; v.dataset.active = ''; });
   if (TABS.includes(name)) {
     lastTab = name;
-    document.querySelectorAll('.view-detail').forEach((v) => { v.innerHTML = ''; });
+    document.querySelectorAll('.view-detail').forEach((v) => { v.innerHTML = ''; v.__h = null; });
   }
   el.hidden = false; el.dataset.active = '1';
   try { window.anio?.vista?.(name, arg); } catch { /* nada */ }

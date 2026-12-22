@@ -81,6 +81,17 @@ const c1 = d.cards.find((x) => x.num === '001234567812'), c2 = d.cards.find((x) 
 assert.equal(c1.holo, 'cosmos'); assert.equal(c1.holoFuerza, 70); assert.equal(c1.purpurina, true);
 assert.equal(c2.holo, 'holo', 'el brillo de antes también pasa');
 const raro = JSON.parse(ev(`JSON.stringify(copia.validar({ app: 'BusSev', cards: [{ num: '001234567814', holo: '<script>', holoFuerza: 9999, marco: 'inventado', diseno: 'x' }] }))`)).cards[0];
+// …ni el aspecto de las favoritas, ni los ajustes, ni los avisos de las tarjetas (y lo inventado no entra)
+const cp = (o) => JSON.parse(ev(`JSON.stringify(copia.validar(${JSON.stringify({ app: 'BusSev', ...o })}))`));
+const todo = cp({
+  favs: [{ codigo: '194', nombre: 'X', alias: 'Casa', color: '#112233', emoji: 'casa', estilo: 'neon', grupo: 'Diario', compacta: true, ocultarDir: true, animar: true, lineas: ['27'] }, { codigo: '195', estilo: '<b>', emoji: '<i>' }],
+  cards: [{ num: '001234567814', avisoSaldo: { on: true, importe: 4 }, avisoCaducidad: { on: true, dias: [15, 99] } }],
+  settings: { theme: 'light', refresh: 45, fondo: 'crema', letra: 'lexend', avisosSilencio: false, silencioDesde: '22:30', mapaSevici: true, rutaMetro: true, escalaTexto: 1.35, sonidoAviso: 'bocina', saldoURL: 'https://malo.example/{num}', iconoApp: 'Neon', color: 'constructor', inventado: true, silencioHasta: '99:99' },
+});
+assert.deepEqual(todo.favs[0], { codigo: '194', nombre: 'X', alias: 'Casa', color: '#112233', lineas: ['27'], emoji: 'casa', estilo: 'neon', grupo: 'Diario', compacta: true, ocultarDir: true, animar: true });
+assert.equal(todo.favs[1].estilo, 'clasico'); assert.equal(todo.favs[1].emoji, '');
+assert.deepEqual(todo.cards[0].avisoSaldo, { on: true, importe: 4 }); assert.deepEqual(todo.cards[0].avisoCaducidad, { on: true, dias: [15] });
+assert.deepEqual(todo.settings, { theme: 'light', refresh: 45, fondo: 'crema', letra: 'lexend', avisosSilencio: false, silencioDesde: '22:30', mapaSevici: true, rutaMetro: true, escalaTexto: 1.35, sonidoAviso: 'bocina' });
 assert.equal(raro.holo, ''); assert.equal(raro.holoFuerza, 90); assert.equal(raro.marco, ''); assert.equal(raro.diseno, '');
 assert.equal(a.errores.length, 0, a.errores.join('\n').slice(0, 2000));
 console.log('OK acabados: holo/cosmos/rayado, purpurina, darle la vuelta, Personalizar y copia');
