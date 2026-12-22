@@ -1,6 +1,6 @@
 """Reduce las imágenes demasiado grandes de www/img antes de meterlas en el APK.
 
-En la app, los vehículos de fiesta se ven pequeños (unos 120 px de alto como mucho), así que una foto
+En la app, los vehículos de fiesta y los escudos se ven pequeños (unos 120 px de alto como mucho), así que una foto
 original de 1 MB no aporta nada y solo hace el APK más pesado y lento de descargar. Si alguna imagen pesa más de
 LIMITE, se reescala (como mucho ALTO_MAX de alto y ANCHO_MAX de ancho, sin deformarla) y se vuelve a guardar como
 WebP. Las que ya son ligeras no se tocan.

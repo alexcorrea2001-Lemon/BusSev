@@ -45,13 +45,8 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **La más cercana, arriba** (opcional, en Ajustes): se ordenan solas según dónde estés; en casa sale primero «Casa»
   y en el trabajo, «Trabajo». Usa la última ubicación del móvil, sin preguntar.
 - Arriba, **una fila baja** con los **avisos de TUSSAM** que afectan a tus líneas y, del 1 de diciembre al 15 de
-  enero, **«Tu año»**.
-- **El alumbrado**: en las fiestas y los días señalados de Sevilla, la cabecera es un **arco de bombillas** con el nombre
-  del día y una **barra de horario**: de qué hora a qué hora hay autobuses de día y de noche, y en qué punto estás ahora.
-  Las bombillas se encienden al abrir la app (y si tocas el arco); después no se mueve nada, así que no gasta batería. Se
-  apaga en *Ajustes → Apariencia → Luces en Favoritas* y entonces el horario sale en una tarjeta. El resto del año, esa
-  tarjeta con la barra solo sale los sábados, domingos, festivos y días con otro horario.
-- **Desvíos en tus líneas**: si TUSSAM ha cambiado hoy el recorrido de una línea de tus favoritas, te lo dice arriba.
+  enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea; se apaga en
+  *Ajustes → Apariencia* si no la quieres. Así tus paradas se ven casi desde el principio.
 - Te avisa de lo que importa hoy: **buses nocturnos** (plegados, se abren cuando quieres), **servicios especiales**
   (Feria, Semana Santa), **festivos, fines de semana y días con horario especial** (Nochebuena, Nochevieja…), **saldo bajo** o **tarjeta a punto de caducar**, y si estás
   **sin conexión**. Si ese día no hay ningún autobús (de noche, o TUSSAM no responde), lo dice claro en vez de dejar la lista vacía.
@@ -285,9 +280,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - **Sonido del aviso de llegada**: campanas, ding-dong, marimba o estación (se repite 3 veces), con botón para probarlo.
 - **Cielo de Sevilla** (opcional): la barra de arriba se pinta con el cielo real de Sevilla — amanecer, día,
   atardecer o noche con estrellas y la luna en su fase — y nubes o lluvia si las hay (previsión de Open-Meteo).
-- **Temáticas** que cambian solas, cada una con su arco de luces y sus colores: **Navidad** (con arcos propios en
-  Nochebuena, Navidad, Nochevieja, Año Nuevo y Reyes), **Semana Santa**, **Feria** y **Halloween**, y los días sueltos: Día
-  de Andalucía, Corpus, Velá de Santa Ana y Virgen de los Reyes. En Ajustes puedes ver cómo queda cada una. Si quieres,
+- **Temáticas** que cambian solas: Navidad, Semana Santa, Feria y Halloween, con adornos y, si quieres,
   **pasos, coches de caballos o carrozas** en el mapa en vez de autobuses. Y **Expo 92** (elegible cuando quieras):
   los iconos de la Expo cayendo, la esfera y el monorraíl cruzando la barra de arriba.
 - **Tipo de letra**: Atkinson (la de siempre), Nunito (más redondeada) o Lexend (más abierta). Las horas y los
@@ -303,7 +296,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
   lista además los cambios de esa versión, y los datos automáticos dicen qué han actualizado.
 
 
-<p align="center"><img src="docs/capturas/ajustes.jpg" alt="Ajustes: tema y temáticas" width="260"> <img src="docs/capturas/alumbrado.jpg" alt="El alumbrado en Nochebuena, Nochevieja, Semana Santa y Feria" width="420"></p>
+<p align="center"><img src="docs/capturas/ajustes.jpg" alt="Ajustes: tema y temáticas" width="260"></p>
 
 ---
 

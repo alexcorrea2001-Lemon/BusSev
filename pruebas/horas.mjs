@@ -65,7 +65,7 @@ assert.equal(hr('A1', 2026, 11, 31, 12), '22:00 · última salida del Prado a la
 assert.equal(hr('C5', 2026, 11, 24, 12), '10:25 · última salida entre las 21:00 y las 21:30');
 assert.match(hr('27', 2026, 11, 25, 12), /^09:00 · último 23:/); assert.match(hr('27', 2027, 0, 1, 12), /^09:00 /);
 assert.doesNotMatch(hr('27', 2026, 11, 23, 12), /última salida/); assert.match(hr('27', 2027, 0, 6, 12), /^0[67]:/, 'Reyes: festivo normal');
-assert.match(serv(2026, 11, 24), /Nochebuena: horario especial.*entre las 21:00 y las 21:30/); assert.match(serv(2026, 11, 25), /Navidad: horario especial.*9:00/);
+assert.match(serv(2026, 11, 24), /Nochebuena: horario especial.*hacia las 22:00/); assert.match(serv(2026, 11, 25), /Navidad: horario especial.*9:00/);
 ev(fs.readFileSync(process.argv[2] + 'www/horarios.js', 'utf8'));
 const vi = (k, y, m, d) => JSON.parse(ev(`JSON.stringify((() => { const h = horarioDe('${k}', new Date(${y}, ${m}, ${d}, 12)); return h.viajes.map(([s, a]) => s + h.m[a]); })())`));
 assert.ok(Math.max(...vi('27|1', 2026, 11, 24)) <= 1260 && vi('27|1', 2026, 11, 24).length > 40, 'el 24, ningún viaje después de las 21:00');
@@ -75,6 +75,8 @@ ev(fs.readFileSync(process.argv[2] + 'www/metro.js', 'utf8'));
 assert.ok(Math.max(...vi('M1|1', 2026, 11, 24)) <= 1275, 'metro el 24: último a las 21:15'); assert.ok(Math.max(...vi('M1|1', 2026, 11, 23)) >= 1380);
 assert.ok(Math.min(...vi('M1|1', 2027, 0, 1)) < 540, 'el 1 el metro no espera a las 9');
 ev(`Object.assign(BUSSEV_DATA, { esp: undefined })`);
+// Los dos festivos locales de 2026 y 2027 (miércoles de Feria y Corpus), según el BOJA
+for (const f of ['2026-04-22', '2026-06-04', '2027-04-14', '2027-05-27']) assert.ok(ev(`festivosDe(${f.slice(0, 4)}).has('${f}')`), f);
 // Horario por parada con un día que solo guarda el número de otro igual
 const hh = fs.readFileSync(`${TMP}/gtfs/calendar_data.js.horarios.js`, 'utf8'); const HH = JSON.parse(hh.slice(hh.indexOf('{'), hh.lastIndexOf('}') + 1));
 HH.l['M1|1'] = { m: [0, 5], v: [[60, 10], [], [], [], 0, []] };
