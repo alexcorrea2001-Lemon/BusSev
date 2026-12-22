@@ -2024,3 +2024,8 @@ details.fav-noche[open] > summary::after { transform: rotate(-135deg) translateY
 .saludo-fiesta b { display: block; font-size: 17px; }
 .saludo-fiesta span { display: block; margin-top: 2px; font-size: 14px; }
 .saludo-fiesta .sf-btn { display: flex; margin-top: 8px; padding: 7px 12px; font-size: 13px; }
+
+/* Línea con el recorrido cambiado: aviso encima de la lista y etiqueta en las paradas nuevas */
+.l-cambios { background: var(--surface); border-left: 4px solid #fb8c00; border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.l-cambios p { margin: 4px 0 0; color: var(--muted); }
+.tl-nueva { justify-self: start; background: #1b7f4b; color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 700; }

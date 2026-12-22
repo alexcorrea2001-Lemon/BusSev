@@ -92,6 +92,23 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
         } catch (Exception e) { return 3; }
     }
 
+    /* Consultas a TUSSAM en marcha: mientras haya, se le pide a Android que no cierre la app (hasta 9 s, su límite es 10).
+       Sin esto podía cerrarla a mitad y el widget se quedaba en «Actualizando…». */
+    private static final java.util.concurrent.atomic.AtomicInteger enMarcha = new java.util.concurrent.atomic.AtomicInteger();
+    private static void enHilo(final Runnable r) {
+        enMarcha.incrementAndGet();
+        new Thread(new Runnable() { public void run() { try { r.run(); } finally { enMarcha.decrementAndGet(); } } }).start();
+    }
+    private void esperarConsultas() {
+        if (enMarcha.get() == 0) return;
+        final PendingResult pr = goAsync();
+        if (pr == null) return;
+        new Thread(new Runnable() { public void run() {
+            try { for (int i = 0; i < 90 && enMarcha.get() > 0; i++) Thread.sleep(100); } catch (InterruptedException ignored) { }
+            finally { pr.finish(); }
+        } }).start();
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -101,6 +118,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
                 actualizar(context, AppWidgetManager.getInstance(context), id);
             }
         }
+        esperarConsultas();
     }
 
     static void actualizarTodos(Context context) {
@@ -183,7 +201,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
         cargando.setTextViewText(R.id.w_updated, "Actualizando…");
         mgr.updateAppWidget(widgetId, cargando);
 
-        new Thread(new Runnable() {
+        enHilo(new Runnable() {
             public void run() {
                 RemoteViews v = base(context, piOpen, piRef);
                 v.setTextViewText(R.id.w_stop, stop[1]);
@@ -213,7 +231,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
                 }
                 mgr.updateAppWidget(widgetId, v);
             }
-        }).start();
+        });
     }
 
     /** Ajusta el color de la línea para que SIEMPRE se vea sobre el fondo oscuro del widget
@@ -266,7 +284,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
         mgr.updateAppWidget(widgetId, cargando);
         if (paradas.isEmpty()) return;
 
-        new Thread(new Runnable() {
+        enHilo(new Runnable() {
             public void run() {
                 RemoteViews v = baseVarias(context, piOpen, piRef);
                 String tok = null;
@@ -286,7 +304,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
                 v.setTextViewText(R.id.wv_updated, algunError ? "Sin conexión" : "Actualizado a las " + hora()); if (!algunError) prefs(context).edit().putLong("pintado_" + widgetId, System.currentTimeMillis()).apply();
                 mgr.updateAppWidget(widgetId, v);
             }
-        }).start();
+        });
     }
 
     /* «27 3 min · C1 7 min»: el número de línea en su color y en negrita */
@@ -332,7 +350,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
     @Override
     public void onDeleted(Context context, int[] ids) {
         SharedPreferences.Editor e = prefs(context).edit();
-        for (int id : ids) { e.remove("stop_" + id); e.remove("stops_" + id); }
+        for (int id : ids) { e.remove("stop_" + id); e.remove("stops_" + id); e.remove("pintado_" + id); }
         e.apply();
     }
 }

@@ -752,6 +752,8 @@ document.addEventListener('click', (e) => {
 function setHTML(el, html) { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } }
 
 const REFRESH_LINE_MIN = 30_000;
+/* Al actualizar (sola o con ⟳) se piden tiempos nuevos de verdad; solo se reaprovecha lo de hace unos segundos */
+const EDAD_REFRESCO = 5_000, EDAD_BOTON = 2_000;
 const SEVILLA = [37.3891, -5.9845];
 
 /* ================================================================== */
@@ -900,13 +902,20 @@ function getRuta(numero) {
   if (!cache.rutas.has(numero)) {
     cache.rutas.set(numero, api(`/lineas/${encodeURIComponent(numero)}/paradas`).then((stops) => {
       const by = {};
-      for (const p of stops) (by[p.sentido] ??= []).push(p);
+      for (const p of stops) { p.nombre = conTildes(p.nombre); (by[p.sentido] ??= []).push(p); }
       for (const k of Object.keys(by)) by[k].sort((a, b) => a.orden - b.orden);
       return by;
     }).catch((e) => { cache.rutas.delete(numero); throw e; }));
   }
   return cache.rutas.get(numero);
 }
+/* TUSSAM ha dado las paradas actuales de una línea y no son las que había: se olvidan las viejas en toda la app */
+window.addEventListener('bussev-linea', (e) => {
+  const n = e.detail?.numero;
+  if (n == null) return;
+  cache.rutas.delete(n);
+  getRuta(n).then((ruta) => { for (const p of Object.values(ruta).flat()) if (!cache.paradaByCode.has(p.codigo)) cache.paradaByCode.set(p.codigo, p); }).catch(() => null);
+});
 getParadas().catch(() => null);
 getLineas().catch(() => null);
 
@@ -1013,9 +1022,11 @@ function getShape(numero, sentido, stops, vivo = false) {
     if (vivo) {
       const guard = codigosGuardados(numero, sentido);
       const fuera = stops.map((p) => !guard.has(String(p.codigo)) && distAPolilinea([p.latitud, p.longitud], pts) > FUERA_M);
-      // Un desvío son unas pocas paradas; si son muchas, los datos no cuadran (p. ej. sentidos cruzados) y no se cose nada
+      // Un desvío son unas pocas paradas: solo se cambia ese tramo (los sentidos cruzados ya los arregla backend.js)
       const nFuera = fuera.filter(Boolean).length;
       if (nFuera && nFuera <= Math.max(3, stops.length * 0.25)) { pts = coserDesvios(pts, stops, fuera, pendientes); desviado = true; }
+      // Recorrido nuevo de verdad (la app aún no tiene su dibujo): se hace entero por las calles, de parada en parada
+      else if (nFuera) { pts = tramoPor(stops.map((p) => [p.latitud, p.longitud]), pendientes); desviado = true; }
     }
     if (!vivo && Array.isArray(r.s) && r.s.length === stops.length) {
       idx = r.s;   // las paradas cuadran con las guardadas: se usan tal cual (con las paradas en vivo nunca: pueden ser otras aunque haya las mismas)
@@ -1050,6 +1061,33 @@ function getShape(numero, sentido, stops, vivo = false) {
   cache.shapes.set(kc, shape);
   return shape;
 }
+
+/* Líneas que seguramente han cambiado: alguna parada guardada queda lejos del trazado oficial de hoy (el Ayuntamiento
+   publica el dibujo nuevo antes que TUSSAM sus horarios) o tienen un aviso de desvío y pasan por tus favoritas.
+   Un rato después de abrir la app se piden sus paradas actuales, para que Cómo llegar, Cerca y el mapa salgan bien. */
+function lineasSospechosas() {
+  const D = window.BUSSEV_DATA, R = window.BUSSEV_RECORRIDOS;
+  if (!D || !R) return [];
+  const pos = new Map(D.paradas.map((p) => [p.codigo, [p.latitud, p.longitud]])), formas = new Map(), out = new Set();
+  for (const [cod, lin, s] of D.recorridos) {
+    const k = `${lin}|${s}`, r = R[k], p = pos.get(cod);
+    if (!p || !r?.d || out.has(lin)) continue;
+    if (!formas.has(k)) { const pts = []; let la = 0, lo = 0; for (let i = 0; i + 1 < r.d.length; i += 2) { la += r.d[i]; lo += r.d[i + 1]; pts.push([la / 1e5, lo / 1e5]); } formas.set(k, pts); }
+    if (distAPolilinea(p, formas.get(k)) > 150) out.add(lin);
+  }
+  return [...out];
+}
+let lineasMiradas = 0;
+async function revisarLineasCambiadas() {
+  if (navigator.onLine === false || document.visibilityState !== 'visible' || Date.now() - lineasMiradas < 3 * 3600_000) return;
+  lineasMiradas = Date.now();
+  await cargarMapa().catch(() => null);
+  const mias = [];
+  for (const f of favs.list()) for (const n of await api(`/paradas/${encodeURIComponent(f.codigo)}/lineas`).catch(() => [])) if (window.avisosTussam?.avisosDeLinea?.(n)?.length) mias.push(String(n));
+  await window.BusSevBackend?.refrescarLineas?.([...new Set([...mias, ...lineasSospechosas()])].slice(0, 14));
+}
+setTimeout(() => revisarLineasCambiadas().catch(() => null), 20_000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => revisarLineasCambiadas().catch(() => null), 8000); });
 
 /* ================================================================== */
 /* Favoritas (con nombre, color y líneas a mostrar)                    */
@@ -2271,7 +2309,7 @@ async function liveBusesLine(linea, sentido, stops, alAvanzar, cancelado = () =>
     consultadas.add(k);
     hechas++;
     let d;
-    try { d = await api(`/paradas/${encodeURIComponent(stops[k].codigo)}/tiempos`, { prioridad: 'baja', maxEdad: 25_000 }); } catch (e) {
+    try { d = await api(`/paradas/${encodeURIComponent(stops[k].codigo)}/tiempos`, { prioridad: 'baja', maxEdad: 15_000 }); } catch (e) {
       if (e.status === 429) { limited = true; break; }
       if (e.status === 408 || e.status === 499 || cancelado()) break;
       // parada sin datos: se prueba con la anterior (dos fallos seguidos: se para)
@@ -2766,7 +2804,7 @@ views.favoritas = (el) => {
     pintarAvisos();
     return true;
   }
-  async function load() {
+  async function load(maxEdad) {
     const list = favs.list();
     if (!list.length || loading) return;
     cercania.actualizar(() => { if (!dead) paint(); });
@@ -2777,7 +2815,7 @@ views.favoritas = (el) => {
       // Cada parada se pinta en cuanto responde, sin esperar a las demás (antes se esperaba a todas)
       await Promise.all(list.map(async (f) => {
         try {
-          const v = await api(`/paradas/${encodeURIComponent(f.codigo)}/tiempos`);
+          const v = await api(`/paradas/${encodeURIComponent(f.codigo)}/tiempos`, { maxEdad });
           results.set(f.codigo, { status: 'fulfilled', value: v });
           ultimosTiempos.set(f.codigo, v.tiempos || []); window.avisos?.actualizar(f.codigo, v.tiempos);
         } catch (e) {
@@ -2796,17 +2834,18 @@ views.favoritas = (el) => {
   window.addEventListener('bussev-avisos', pintarAvisos);
   getParadas().then(() => { if (paint()) load(); actualizarWidget(); }).catch(() => { if (paint()) load(); });
   getLineas().then(() => { if (!dead) { const nb = $('#fav-noche', el); if (nb) setHTML(nb, nocturnasHTML()); } }).catch(() => null);
-  stop = autoRefresh(load);
+  stop = autoRefresh(() => load(EDAD_REFRESCO));
   // Quitar avisos (delegado: vale aunque la lista se repinte)
-  el.addEventListener('click', async (e) => {
+  const alTocar = async (e) => {
     const del = e.target.closest('[data-av-del]');
     if (del) { await avisos.cancelar(Number(del.dataset.avDel)); toast('Aviso quitado'); paint(); return; }
     if (e.target.closest('[data-av-todos]')) { for (const x of avisos.list()) await avisos.cancelar(x.id); toast('Avisos quitados'); paint(); }
-  });
+  };
+  el.addEventListener('click', alTocar);   // se quita al salir: la pantalla es siempre el mismo elemento
   // Cada minuto se repinta «Tus avisos»: los minutos del anillo bajan y los que ya han pasado desaparecen solos
   const relojAvisos = setInterval(() => { if (!dead && window.avisos && (avisos.list().length || $('#fav-tusav .fav-av', el))) paint(); }, 30_000);
   active.rerender = () => { el.__marco = null; if (paint()) load(); };
-  return { cleanup: () => { dead = true; stop?.(); clearInterval(relojAvisos); window.removeEventListener('bussev-avisos', pintarAvisos); }, refresh: load };
+  return { cleanup: () => { dead = true; stop?.(); clearInterval(relojAvisos); window.removeEventListener('bussev-avisos', pintarAvisos); el.removeEventListener('click', alTocar); }, refresh: () => load(EDAD_BOTON) };
 };
 
 /* ---------- Mapa: paradas, línea elegida y hoja inferior ---------- */
@@ -2954,6 +2993,7 @@ function renderLineBar() {
     bar.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => { mapState.sentido = Number(b.dataset.ms); renderLineBar(); mapState.line.show(l, mapState.sentido); }; });
   });
 }
+window.addEventListener('bussev-linea', (e) => { if (mapState.linea?.numero === e.detail?.numero && $('#map-linebar')) renderLineBar(); });
 async function chooseMapLine(numero) {
   await getLineas().catch(() => null);
   const l = lineaFor(numero);
@@ -3252,7 +3292,7 @@ views.lineas = (el) => {
 
 /* ---------- Detalle de línea ---------- */
 views.linea = (el, numero) => {
-  let bm = null, dead = false, ctl = null, sentido = 1, avisoListener = null, desvio = null, desvioSeq = 0;
+  let bm = null, dead = false, ctl = null, sentido = 1, avisoListener = null, lineaListener = null, desvio = null, desvioSeq = 0;
   const marcasDesvio = [];
   el.innerHTML = backHead(`<div class="grow"><h2>Línea ${esc(numero)}</h2></div>`) + skeletons(2);
   $('.back-btn', el).onclick = goBack;
@@ -3262,7 +3302,7 @@ views.linea = (el, numero) => {
       const l = lineaFor(numero);
       if (!l) throw new ApiError(`La línea ${numero} no existe.`, 404);
       const lc = safeColor(l.color, '#555555');
-      const ruta = await getRuta(l.numero);
+      let ruta = await getRuta(l.numero);
       if (dead) return;
       const sentidos = Object.keys(ruta).map(Number).filter((s) => ruta[s]?.length).sort();
       sentido = sentidos[0];
@@ -3277,6 +3317,7 @@ views.linea = (el, numero) => {
           <button class="map-buses-btn" type="button" id="l-buses" aria-pressed="${settings.liveLines}" aria-label="${settings.liveLines ? 'Ocultar los autobuses en directo' : 'Ver los autobuses en directo'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 11h16M8 21v-3M16 21v-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="14.5" r="1.1" fill="currentColor"/><circle cx="16" cy="14.5" r="1.1" fill="currentColor"/><path class="tachon" d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><a id="l-desvio" class="map-desvio" href="#avisos" hidden>⚠️ Posible desvío · ver aviso</a></div><p class="live-note" id="l-live"></p></div>
         <a class="btn ghost block" href="#mapa" id="l-open-map">${ICON.route}Ver en el mapa grande</a>
         <p class="live-note" style="margin:0"><img class="lg-busimg" src="${busImg()}" alt="" style="height:16px;vertical-align:-3px"> = parada a la que se acerca un autobús (y los minutos que le faltan) · Nº = número de la parada (el del poste)</p>
+        <div id="l-cambios"></div>
         <ol class="timeline" id="l-stops" style="--lc:${lc}"></ol>
       </div>`;
       $('.back-btn', el).onclick = goBack;
@@ -3311,6 +3352,12 @@ views.linea = (el, numero) => {
         const stops = ruta[sentido] || [];
         const bySeg = new Map();
         for (const b of buses) { if (!bySeg.has(b.seg)) bySeg.set(b.seg, []); bySeg.get(b.seg).push(b); }
+        const cb = window.BusSevBackend?.cambiosLinea?.(l.numero)?.[sentido];
+        const nuevas = new Set(cb?.nuevas || []);
+        // Sin las paradas de hoy (sin conexión): las guardadas que quedan lejos del trazado oficial actual, avisadas
+        const sh = window.BUSSEV_RECORRIDOS && stops.length && !stops[0].vivo ? getShape(l.numero, sentido, stops) : null;
+        const lejos = (p) => !!sh?.porCalle && distAPolilinea([p.latitud, p.longitud], sh.pts) > 150;
+        setHTML($('#l-cambios', el), cb && (cb.nuevas.length || cb.fuera.length) ? `<div class="l-cambios"><b>🔀 Recorrido actualizado por TUSSAM</b>${cb.nuevas.length ? `<p>${cb.nuevas.length === 1 ? '1 parada nueva' : `${cb.nuevas.length} paradas nuevas`}, marcadas en la lista.</p>` : ''}${cb.fuera.length ? `<p>Ahora no para en: ${cb.fuera.map((p) => `${esc(p.nombre)} (${esc(p.codigo)})`).join(' · ')}</p>` : ''}</div>` : '');
         $('#l-stops', el).innerHTML = stops.map((p, i) => {
           const bs = bySeg.get(i) || [];
           const mins = bs.map((b) => b.min).sort((x, y) => x - y);
@@ -3318,7 +3365,7 @@ views.linea = (el, numero) => {
           const [nom, sub] = partirNombre(p.nombre);
           const otras = lpp.get(p.codigo) || [];
           const sinServ = desvio?.anuladas?.has(p.codigo);
-          return `<li${sinServ ? ' class="tl-anulada"' : ''}><a href="#parada-${esc(p.codigo)}"><span class="dot${bs.length ? ' bus' : ''}"></span><span class="tl-txt"><b>${esc(nom)}</b>${sinServ ? '<span class="tl-desvio">⚠️ Sin servicio por un desvío</span>' : ''}${sub ? `<span class="tl-sub">${esc(sub)}</span>` : ''}${otras.length ? `<span class="tl-lineas">${otras.slice(0, 8).map((n) => badge(etiquetaLinea(n), lineaFor(n)?.color, { sm: true })).join('')}${otras.length > 8 ? `<span class="tl-mas">+${otras.length - 8}</span>` : ''}</span>` : ''}</span><span class="tl-der">${bs.length ? `<span class="bus-tag">${llega}</span>` : ''}<span class="num-tag">Nº ${esc(p.codigo)}</span></span></a></li>`;
+          return `<li${sinServ ? ' class="tl-anulada"' : ''}><a href="#parada-${esc(p.codigo)}"><span class="dot${bs.length ? ' bus' : ''}"></span><span class="tl-txt"><b>${esc(nom)}</b>${sinServ ? '<span class="tl-desvio">⚠️ Sin servicio por un desvío</span>' : nuevas.has(p.codigo) ? '<span class="tl-nueva">Parada nueva</span>' : lejos(p) ? '<span class="tl-desvio">⚠️ Puede que ya no pare aquí</span>' : ''}${sub ? `<span class="tl-sub">${esc(sub)}</span>` : ''}${otras.length ? `<span class="tl-lineas">${otras.slice(0, 8).map((n) => badge(etiquetaLinea(n), lineaFor(n)?.color, { sm: true })).join('')}${otras.length > 8 ? `<span class="tl-mas">+${otras.length - 8}</span>` : ''}</span>` : ''}</span><span class="tl-der">${bs.length ? `<span class="bus-tag">${llega}</span>` : ''}<span class="num-tag">Nº ${esc(p.codigo)}</span></span></a></li>`;
         }).join('') || '<li class="board-empty">No hay paradas para este sentido.</li>';
       };
       if (bm) {
@@ -3326,12 +3373,15 @@ views.linea = (el, numero) => {
         bm.m.on('click', 'bs-route-stops', (e) => { const c = e.features?.[0]?.properties?.codigo; if (c) location.hash = `parada-${c}`; });
         ctl = lineController(bm, new MarkerSet(bm), { onStatus: (t, html) => { const n = $('#l-live', el); if (n) { if (html) n.innerHTML = t; else n.textContent = t; } }, onBuses: drawTimeline });
       }
-      const draw = () => {
+      const pintarHorarioLinea = () => {
         const stops = ruta[sentido] || [];
         const h = horasHoy(l, sentido);
         const pre = NOMBRE_TIPO[h.tipo] ? `${NOMBRE_TIPO[h.tipo]}: ` : '';
         $('#l-horario', el).textContent = h.ini && h.fin ? `${pre}primer bus ${h.ini} · ${textoUltimo(h).txt} · ${stops.length} paradas`.replace(/^p/, 'P')
           : h.noHoy ? `${NOMBRE_TIPO[h.tipo] || 'Hoy'}: no circula · ${stops.length} paradas` : `${stops.length} paradas`;
+      };
+      const draw = () => {
+        pintarHorarioLinea();
         drawTimeline(); cargarLpp();
         el.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.s) === sentido));
         if (ctl) bm.ready.then(() => { if (!dead) ctl.show(l, sentido); });
@@ -3364,6 +3414,16 @@ views.linea = (el, numero) => {
       };
       pintarDesvio();
       avisoListener = pintarDesvio;
+      // TUSSAM ha dado otras paradas para esta línea: lista, cabeceras y nº de paradas se ponen al día (el mapa lo hace «ctl»)
+      lineaListener = async (e) => {
+        if (e.detail?.numero !== l.numero) return;
+        const r = await getRuta(l.numero).catch(() => null);
+        if (dead || !r) return;
+        ruta = r;
+        if (!sameEnd) el.querySelectorAll('.seg [data-s] .dst').forEach((d) => { const s = Number(d.closest('[data-s]').dataset.s); if (ruta[s]?.length) d.textContent = lastName(s); });
+        pintarHorarioLinea(); drawTimeline(); cargarLpp(); pintarDesvio();
+      };
+      window.addEventListener('bussev-linea', lineaListener);
       window.addEventListener('bussev-avisos', pintarDesvio);
       window.avisosTussam?.revisar?.().catch(() => null);   // asegura que los avisos estén cargados
     } catch (e) {
@@ -3374,7 +3434,7 @@ views.linea = (el, numero) => {
     }
   }
   init();
-  return { cleanup: () => { dead = true; marcasDesvio.forEach((m) => m.remove()); if (avisoListener) window.removeEventListener('bussev-avisos', avisoListener); ctl?.clear(); bm?.remove(); } };
+  return { cleanup: () => { dead = true; marcasDesvio.forEach((m) => m.remove()); if (avisoListener) window.removeEventListener('bussev-avisos', avisoListener); if (lineaListener) window.removeEventListener('bussev-linea', lineaListener); ctl?.clear(); bm?.remove(); } };
 };
 
 /* ---------- Detalle de parada ---------- */
@@ -3526,7 +3586,7 @@ views.parada = (el, codigo) => {
     const cargado = load();
     if (info.latitud && info.longitud) Promise.race([cargado, new Promise((ok) => setTimeout(ok, 1200))]).then(montarMapa);
     await cargado;
-    stop = autoRefresh(() => load(true));
+    stop = autoRefresh(() => load(true, EDAD_REFRESCO));
   }
   function pintarHorario() {
     const box = $('#p-horario', el);
@@ -3587,14 +3647,14 @@ views.parada = (el, codigo) => {
           : 'Cuando haya autobuses en camino, verás aquí por dónde vienen.';
       }
   }
-  async function load(quiet = false) {
+  async function load(quiet = false, maxEdad) {
     if (dead || !info) return;
     spin(true);
     try {
-      const d = await api(`/paradas/${encodeURIComponent(codigo)}/tiempos`);
+      const d = await api(`/paradas/${encodeURIComponent(codigo)}/tiempos`, { maxEdad });
       if (dead) return;
       await getLineas().catch(() => null);
-      d.__at = new Date();
+      d.__at = new Date(d.stale ? d.cached_at : d.at || Date.now());
       ultimo = d;
       ultimosTiempos.set(codigo, d.tiempos || []); window.avisos?.actualizar(codigo, d.tiempos);
       if (!quiet && first && settings.voz && settings.vozAuto) hablar(textoParaVoz(favs.get(codigo)?.alias || info.nombre, filtrarLineas(d.tiempos, { lineas: lineasParada.get(codigo) })));
@@ -3612,7 +3672,7 @@ views.parada = (el, codigo) => {
   init();
   return {
     cleanup: () => { dead = true; clearTimeout(reintento); stop?.(); markers?.clear(); bm?.remove(); document.documentElement.classList.remove('con-mapa-completo'); },
-    refresh: () => load(),
+    refresh: () => load(false, EDAD_BOTON),
     back: () => { if (completo) { pantallaCompleta(false); return true; } return false; },
   };
 };
@@ -3666,17 +3726,17 @@ views.cerca = (el) => {
   async function locate() {
     if (!(await ubicacionActiva())) { if (!dead) { el.innerHTML = `<div class="stack">${avisoGeoOff()}${emptyHTML(ICON.pin, 'Paradas cerca de ti', 'Cuando enciendas la ubicación verás aquí las paradas más cercanas.', '<div class="btn-row" style="justify-content:center"><a class="btn ghost" href="#mapa">Ver el mapa</a><a class="btn ghost" href="#ruta">Cómo llegar</a></div>')}</div>`; bindGeoOff(); } return; }
     el.innerHTML = `<div class="stack view-anim">${cargandoHTML('Buscando paradas cerca de ti…', 'Un momento, localizando tu posición.')}</div>`;
-    try { pos = await getPosition(); await load(); stop ??= autoRefresh(() => load(true)); } catch (err) {
+    try { pos = await getPosition(); await load(); stop ??= autoRefresh(() => load(true, null, EDAD_REFRESCO)); } catch (err) {
       el.innerHTML = emptyHTML(ICON.pin, 'No sabemos dónde estás', esc(geoErrorText(err)), '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="btn" type="button" id="btn-geo">Reintentar</button><a class="btn ghost" href="#mapa">Ver el mapa</a></div>');
       $('#btn-geo', el).onclick = locate;
     }
   }
-  async function load(quiet = false, guardado = null) {
+  async function load(quiet = false, guardado = null, maxEdad = undefined) {
     if (!pos || loading) return;
     loading = true; spin(true);
     try {
       const [lat, lon] = pos;
-      const d = guardado || await api(`/cercanas?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radio=600&max_paradas=6`);
+      const d = guardado || await api(`/cercanas?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}&radio=600&max_paradas=6`, { maxEdad });
       if (!guardado) cercaGuardada = { pos, d, t: Date.now() };
       if (!d.paradas?.length) { el.innerHTML = emptyHTML(ICON.pin, 'No hay paradas a menos de 600 m', 'Prueba a buscar una parada por su nombre o número, o mira el mapa.', '<a class="btn" href="#mapa">Ver el mapa</a>'); return; }
       // La página se monta una vez (con el minimapa) y luego solo se cambian la lista y los puntos
@@ -3699,12 +3759,12 @@ views.cerca = (el) => {
     pos = cercaGuardada.pos;
     load(false, cercaGuardada.d).then(() => {
       if (dead) return;
-      stop ??= autoRefresh(() => load(true));
+      stop ??= autoRefresh(() => load(true, null, EDAD_REFRESCO));
       load(true);
       getPosition().then((p) => { if (!dead && haversine(p, pos) > 40) { pos = p; load(true); } }).catch(() => {});
     });
   } else if (store.get('geoOk', false)) locate(); else intro();
-  return { cleanup: () => { dead = true; stop?.(); resumeHandlers.delete(alVolver); marcas?.clear(); bm?.remove(); }, refresh: () => (pos ? load() : locate()) };
+  return { cleanup: () => { dead = true; stop?.(); resumeHandlers.delete(alVolver); marcas?.clear(); bm?.remove(); }, refresh: () => (pos ? load(false, null, EDAD_BOTON) : locate()) };
 };
 
 /* ---------- Ajustes ---------- */
@@ -4000,6 +4060,7 @@ views.ajustes = (el, cat) => {
           <li><b>TUSSAM</b>: tiempos, saldo de la tarjeta, tarifas y avisos.</li>
           <li><b>OpenFreeMap</b> (el mapa) y, si eliges el mapa satélite, las fotos aéreas del <b>IGN</b>.</li>
           <li><b>CartoCiudad</b> y <b>Photon</b>: para encontrar calles y sitios en el buscador y en Cómo llegar.</li>
+          <li><b>OSRM</b>: para dibujar por las calles el recorrido de un desvío. Solo se mandan las paradas, nunca dónde estás.</li>
           <li><b>Open-Meteo</b>: el tiempo de Sevilla, solo si tienes encendido el Cielo de Sevilla.</li>
           <li><b>CityBikes</b>: las bicis de Sevici, solo si las activas.</li>
           <li><b>GitHub</b>: para buscar e instalar las versiones nuevas y para bajar los horarios, paradas y recorridos nuevos. No se envía nada tuyo.</li>
@@ -4359,7 +4420,8 @@ function show(name, arg) {
   conTransicion = true;
   try {
     const t = document.startViewTransition(() => mostrar(name, arg));
-    t.finished.finally(() => { delete raiz.dataset.vt; conTransicion = false; });
+    t.ready.catch(() => {});   // si se cambia de pantalla muy deprisa, el navegador se la salta: no es un error
+    t.finished.catch(() => {}).then(() => { delete raiz.dataset.vt; conTransicion = false; });
   } catch { conTransicion = false; mostrar(name, arg); }
 }
 /* El nombre de la tarjeta que tocas es el que «vuela» hasta el título de la parada */

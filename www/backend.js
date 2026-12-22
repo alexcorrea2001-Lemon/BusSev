@@ -8,13 +8,6 @@
 'use strict';
 (() => {
   const D = window.BUSSEV_DATA;
-  // Paradas en su sitio exacto (OpenStreetMap) o pegadas a la calle del autobús (se calcula al compilar, en recorridos.js)
-  const AJ = window.BUSSEV_PARADAS_AJUSTADAS || {};
-  for (const p of D.paradas) {
-    const a = AJ[p.codigo];
-    if (Array.isArray(a) && Math.abs(a[0] - p.latitud) < 0.005 && Math.abs(a[1] - p.longitud) < 0.005) { p.latitud = a[0]; p.longitud = a[1]; }
-  }
-  const ORIGEN = 'https://reddelineas.tussam.es';
   const CACHE_MS = 30_000;          // tiempos recientes que reutilizamos sin volver a preguntar
   const STALE_MS = 10 * 60_000;     // si TUSSAM falla, enseñamos lo último bueno hasta 10 min
   const MAX_SIMULTANEAS = 2;
@@ -44,10 +37,11 @@
   const fhTussam = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
   const leerCache = (k, ms = 7 * 86400_000) => { try { const v = JSON.parse(localStorage.getItem('bussev.live.' + k) || 'null'); return v && Date.now() - v.at < ms ? v.data : null; } catch { return null; } };
   const guardarCache = (k, data) => { try { localStorage.setItem('bussev.live.' + k, JSON.stringify({ at: Date.now(), data })); } catch { /* sin espacio */ } };
+  const VIVO_MS = 3 * 3600_000;     // cada cuánto se vuelven a pedir las paradas actuales de una línea
   let lineasLiveP = null;
   async function lineasLive() {
     const c = leerCache('lineas'); if (c) return c;
-    lineasLiveP ??= fetchApi(`/INFOTUS/api/v2/lineas?fechaConcreta=${encodeURIComponent(fhTussam())}`).then((r) => { if (!r.ok) throw new HttpError(502, `TUSSAM respondió ${r.status}`); return r.json(); }).then((j) => {
+    lineasLiveP ??= pedirEnFila(`/INFOTUS/api/v2/lineas?fechaConcreta=${encodeURIComponent(fhTussam())}`, 'alta').then((r) => { if (!r.ok) throw new HttpError(502, `TUSSAM respondió ${r.status}`); return r.json(); }).then((j) => {
       const l = ((j?.result ?? j)?.lineasDisponibles || []).map((x) => ({ id: x.linea, numero: String(x.labelLinea || '') })).filter((x) => x.id && /^[A-Za-z0-9]{1,8}$/.test(x.numero));
       if (l.length) guardarCache('lineas', l);
       return l;
@@ -59,17 +53,18 @@
   try { diagVivo = localStorage.getItem('bussev.diagVivo') || ''; } catch { /* */ }
   const anotarDiag = (s) => { diagVivo = s; try { localStorage.setItem('bussev.diagVivo', s); } catch { /* */ } };
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  async function recorridoLive(numero, { fresco = false } = {}) {
+  async function recorridoLive(numero, { fresco = false, prioridad = 'baja' } = {}) {
     const clave = fresco ? 'recw.' + numero : 'rec.' + numero;
-    const c = leerCache(clave, fresco ? 6 * 3600_000 : undefined); if (c) return c;
+    const c = leerCache(clave, fresco ? VIVO_MS : undefined); if (c) return c;
     const dg = [];
     const info = (await lineasLive().catch((e) => { dg.push(`líneas: ${e?.message || 'error'}`); return []; })).find((x) => x.numero === numero);
     if (!info) { if (fresco) anotarDiag(`Línea ${numero}: no se ha encontrado en la lista de TUSSAM. ${dg.join(' ')}`.trim()); return null; }
     const out = [];
+    let completo = true;   // si falla un sentido no vale lo que haya: la línea se quedaría sin ida o sin vuelta
     for (const sentido of [1, 2]) {
       let estado = '';
-      const j = await fetchApi(`/INFOTUS/api/v2/nodosLinea/${encodeURIComponent(info.id)}?sentido=${sentido}&fecha=${encodeURIComponent(fhTussam())}`)
-        .then((r) => { estado = `HTTP ${r.status}`; return r.ok ? r.json() : null; }).catch((e) => { estado = `fallo ${e?.message || ''}`.trim(); return null; });
+      const j = await pedirEnFila(`/INFOTUS/api/v2/nodosLinea/${encodeURIComponent(info.id)}?sentido=${sentido}&fecha=${encodeURIComponent(fhTussam())}`, prioridad)
+        .then((r) => { estado = `HTTP ${r.status}`; if (!r.ok) completo = false; return r.ok ? r.json() : null; }).catch((e) => { completo = false; estado = `fallo ${e?.message || ''}`.trim(); return null; });
       const lista = Array.isArray(j) ? j : Array.isArray(j?.result) ? j.result : Array.isArray(j?.nodos) ? j.nodos : Array.isArray(j?.paradas) ? j.paradas : [];
       let validas = 0;
       lista.forEach((n, orden) => {
@@ -86,8 +81,9 @@
       dg.push(`sentido ${sentido}: ${estado || 'sin respuesta'}, ${lista.length} elementos, ${validas} paradas válidas${lista.length && !validas ? ' · campos: ' + Object.keys(lista[0] || {}).slice(0, 8).join(',') : ''}`);
     }
     if (fresco) anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${dg.join(' | ')}`);
-    if (out.length) guardarCache(clave, out);
-    return out.length ? out : null;
+    if (!completo || !out.length) return null;
+    guardarCache(clave, out);
+    return out;
   }
   async function recorridoDe(numero) {
     const local = recorrido.get(numero);
@@ -100,47 +96,79 @@
     return local || null;
   }
 
-  function validarVivo(numero, live) {
+  /* ¿Son fiables las paradas que da TUSSAM ahora? Devuelve { sentido: [paradas] } o null.
+     Valen si cada sentido se parece al guardado o, si la línea ha cambiado de recorrido (39, diciembre de 2026: casi
+     todas las paradas son otras), si cae sobre el trazado oficial o al menos forma un recorrido con sentido. */
+  const dM = (a, b) => haversine(a.latitud, a.longitud, b.latitud, b.longitud);
+  function encajaEnTrazado(paradas, clave) {
+    const r = window.BUSSEV_RECORRIDOS?.[clave];
+    if (!Array.isArray(r?.d) || r.d.length < 4) return false;
+    const pts = []; let la = 0, lo = 0;
+    for (let i = 0; i + 1 < r.d.length; i += 2) { la += r.d[i]; lo += r.d[i + 1]; pts.push([la / 1e5, lo / 1e5]); }
+    const ds = paradas.map((p) => pts.reduce((m, q) => Math.min(m, haversine(p.latitud, p.longitud, q[0], q[1])), Infinity)).sort((x, y) => x - y);
+    return ds[Math.floor(ds.length * 0.8)] <= 120;
+  }
+  const recorridoCreible = (arr) => arr.length >= 6 && arr.filter((p) => paradaByCode.has(p.codigo)).length >= arr.length * 0.7
+    && arr.every((p, i) => !i || dM(arr[i - 1], p) < 4000);
+  function validarVivo(numero, live, { anotar = true } = {}) {
     if (!live || !live.length) return null;
-    const por = {};
+    let por = {};
     for (const p of live) (por[p.sentido] ??= []).push(p);
     for (const k of Object.keys(por)) por[k].sort((x, y) => x.orden - y.orden);
-    const local0 = recorridoBase.get(numero) || [];
+    const base = {};
+    for (const p of recorridoBase.get(numero) || []) (base[p.sentido] ??= []).push(p);
+    for (const k of Object.keys(base)) base[k].sort((x, y) => x.orden - y.orden);
+    const kb = Object.keys(base), kl = Object.keys(por);
     const nom = (c) => (paradaByCode.get(c)?.nombre || c);
-    // Cada sentido se compara con el MISMO sentido guardado. TUSSAM numera algunos sentidos al revés que los horarios
-    // oficiales (el A1 nocturno): si sus sentidos se parecen más a los guardados cruzados, se les da la vuelta.
-    const guardS = (s) => new Set(local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo));
-    const parecido = (arr, set) => (arr?.length ? arr.filter((p) => set.has(p.codigo)).length / arr.length : 0);
+    const parecido = (arr, s) => { const g = new Set((base[s] || []).map((p) => p.codigo)); return arr?.length ? arr.filter((p) => g.has(p.codigo)).length / arr.length : 0; };
+    const con = (arr, sentido) => arr.map((p) => ({ ...p, sentido }));
     let alReves = false;
-    if (local0.length && por[1] && por[2]) {
-      const g1 = guardS(1), g2 = guardS(2);
-      const recto = parecido(por[1], g1) + parecido(por[2], g2), cruzado = parecido(por[1], g2) + parecido(por[2], g1);
-      if (cruzado > recto) {
+    // Línea de un solo sentido que TUSSAM numera distinto
+    if (kb.length === 1 && kl.length === 1 && kb[0] !== kl[0]) por = { [kb[0]]: con(por[kl[0]], Number(kb[0])) };
+    // TUSSAM numera algunos sentidos al revés que los horarios oficiales (el A1 nocturno): si se parecen más cruzados
+    // (o, con paradas nuevas, si empiezan y acaban donde el otro), se les da la vuelta.
+    if (base[1] && base[2] && por[1] && por[2]) {
+      const recto = parecido(por[1], 1) + parecido(por[2], 2), cruzado = parecido(por[1], 2) + parecido(por[2], 1);
+      const puntas = (arr, s) => dM(arr[0], base[s][0]) + dM(arr[arr.length - 1], base[s][base[s].length - 1]);
+      if (cruzado > recto || (Math.max(recto, cruzado) < 0.4 && puntas(por[1], 2) + puntas(por[2], 1) < puntas(por[1], 1) + puntas(por[2], 2))) {
         alReves = true;
-        const a = por[1], b = por[2];
-        por[1] = b.map((p) => ({ ...p, sentido: 1 })); por[2] = a.map((p) => ({ ...p, sentido: 2 }));
+        por = { 1: con(por[2], 1), 2: con(por[1], 2) };
       }
     }
-    const resumen = Object.keys(por).map((s) => {
-      const vivas = por[s].map((p) => p.codigo), guard = local0.filter((p) => String(p.sentido) === String(s)).map((p) => p.codigo);
-      const nuevas = vivas.filter((c) => !guard.includes(c)), fuera = guard.filter((c) => !vivas.includes(c));
-      return `sentido ${s}: TUSSAM ${vivas.length} paradas, guardadas ${guard.length}${nuevas.length ? '; nuevas: ' + nuevas.map((c) => c + ' ' + nom(c)).join(', ') : ''}${fuera.length ? '; ya no están: ' + fuera.join(', ') : ''}${!nuevas.length && !fuera.length ? '; iguales' : ''}`;
-    }).join(' | ');
-    anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${alReves ? 'TUSSAM da los sentidos al revés (se les da la vuelta) | ' : ''}${resumen}`);
-    if (Object.values(por).some((arr) => arr.length < 2)) return null;
-    // Una respuesta recortada (muchas menos paradas que las guardadas) no es fiable: mejor lo guardado
+    let motivo = '';
     for (const s of Object.keys(por)) {
-      const g = local0.filter((p) => String(p.sentido) === String(s)).length;
-      if (g >= 6 && por[s].length < g * 0.6) return null;
+      const g = base[s]?.length || 0;
+      if (por[s].length < 2) motivo = `sentido ${s} con muy pocas paradas`;
+      else if (g && parecido(por[s], s) < 0.5) {
+        if (!encajaEnTrazado(por[s], `${numero}|${s}`) && !recorridoCreible(por[s])) motivo = `sentido ${s} no se parece a lo guardado`;
+      } else if (g >= 6 && por[s].length < g * 0.6) motivo = `sentido ${s} recortado`;   // le faltan muchas paradas
     }
-    if (local0.length) {
-      // Cada sentido se tiene que parecer a SU sentido guardado (no vale con parecerse a la línea en conjunto)
-      for (const s of Object.keys(por)) {
-        const g = guardS(s);
-        if (g.size && parecido(por[s], g) < 0.5) return null;   // no se parece a lo guardado: no nos fiamos
-      }
+    if (kb.some((s) => !por[s])) motivo = 'falta un sentido';
+    // La misma lista en los dos sentidos (cuando la ida y la vuelta guardadas no lo son): respuesta equivocada
+    const iguales = (a, b) => { const g = new Set((b || []).map((p) => p.codigo)); return a?.length ? a.filter((p) => g.has(p.codigo)).length / a.length : 0; };
+    if (por[1] && por[2] && iguales(por[1], por[2]) > 0.8 && iguales(base[1], base[2]) < 0.5) motivo = 'los dos sentidos iguales';
+    if (anotar) {
+      const resumen = Object.keys(por).map((s) => {
+        const vivas = por[s].map((p) => p.codigo), guard = (base[s] || []).map((p) => p.codigo);
+        const nuevas = vivas.filter((c) => !guard.includes(c)), fuera = guard.filter((c) => !vivas.includes(c));
+        return `sentido ${s}: TUSSAM ${vivas.length} paradas, guardadas ${guard.length}${nuevas.length ? '; nuevas: ' + nuevas.map((c) => c + ' ' + nom(c)).join(', ') : ''}${fuera.length ? '; ya no están: ' + fuera.join(', ') : ''}${!nuevas.length && !fuera.length ? '; iguales' : ''}`;
+      }).join(' | ');
+      anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${motivo ? `NO se usa (${motivo}) | ` : ''}${alReves ? 'TUSSAM da los sentidos al revés (se les da la vuelta) | ' : ''}${resumen}`);
     }
-    return por;
+    return motivo ? null : por;
+  }
+  /* Qué ha cambiado en una línea respecto a lo que lleva la app: { sentido: { nuevas: [códigos], fuera: [{codigo, nombre}] } }, o null */
+  function cambiosLinea(numero) {
+    const act = recorrido.get(numero) || [], base = recorridoBase.get(numero) || [];
+    if (!base.length || !act.some((p) => p.vivo)) return null;
+    const out = {}; let hay = false;
+    for (const s of new Set(act.map((p) => p.sentido))) {
+      const a = act.filter((p) => p.sentido === s), b = base.filter((p) => p.sentido === s);
+      const ca = new Set(a.map((p) => p.codigo)), cb = new Set(b.map((p) => p.codigo));
+      out[s] = { nuevas: [...ca].filter((c) => !cb.has(c)), fuera: b.filter((p) => !ca.has(p.codigo)).map((p) => ({ codigo: p.codigo, nombre: p.nombre })) };
+      if (out[s].nuevas.length || out[s].fuera.length) hay = true;
+    }
+    return hay ? out : null;
   }
   /* Pone las paradas actuales de una línea en las listas que usa TODA la app (líneas de cada parada, sentidos, recorrido). */
   function aplicarVivo(numero, por) {
@@ -165,28 +193,48 @@
     recorrido.set(numero, lista);
   }
   /* Paradas de la línea tal y como las da TUSSAM AHORA (desvíos, paradas nuevas). Devuelve { sentido: [paradas] } o
-     null si no hay datos fiables (sin internet, respuesta rara, recortada o que no se parece a lo guardado): entonces
-     la app se queda con la lista que lleva dentro. Si es fiable, además se aplica a toda la app. Se guarda 6 horas. */
-  async function recorridoVivo(numero) {
-    const live = await recorridoLive(numero, { fresco: true }).catch(() => null);
-    const por = validarVivo(numero, live);
-    if (por) aplicarVivo(numero, por);
-    return por;
+     null si no hay datos fiables (sin internet, respuesta rara o recortada): entonces la app se queda con la lista que
+     lleva dentro. Si es fiable se aplica a toda la app y se avisa con el evento «bussev-linea». Se guarda 3 horas. */
+  const vivoP = new Map();
+  function recorridoVivo(numero, prioridad = 'alta') {
+    if (vivoP.has(numero)) return vivoP.get(numero);
+    const p = (async () => {
+      const live = await recorridoLive(numero, { fresco: true, prioridad }).catch(() => null);
+      if (!live) return null;
+      if (!validarVivo(numero, live)) { try { localStorage.removeItem('bussev.live.recw.' + numero); } catch { /* */ } return null; }
+      const firma = () => (recorrido.get(numero) || []).map((x) => `${x.sentido}${x.codigo}${x.vivo ? 'v' : ''}`).join();
+      const antes = firma();
+      aplicarVivo(numero, validarVivo(numero, live, { anotar: false }));
+      if (firma() !== antes) { try { window.dispatchEvent(new CustomEvent('bussev-linea', { detail: { numero } })); } catch { /* pruebas */ } }
+      const por = {};
+      for (const x of recorrido.get(numero)) (por[x.sentido] ??= []).push(x);
+      return por;
+    })().finally(() => vivoP.delete(numero));
+    vivoP.set(numero, p);
+    return p;
   }
-  /* Al abrir una parada: pone al día (de una en una, sin agobiar a TUSSAM) las líneas que pasan por ella. */
+  /* Pone al día varias líneas, de una en una y en segundo plano (sin quitarle el turno a los tiempos) */
   let refrescando = false;
-  async function refrescarLineasDeParada(codigo) {
+  async function refrescarLineas(numeros) {
     if (refrescando) return;
     refrescando = true;
-    try { for (const n of [...(lineasEn.get(codigo) || [])].slice(0, 6)) await recorridoVivo(n).catch(() => null); } finally { refrescando = false; }
+    try { for (const n of numeros) await recorridoVivo(n, 'baja').catch(() => null); } finally { refrescando = false; }
   }
-  // Al arrancar: lo que se pidió hace menos de 6 h ya se aplica, sin hacer ninguna petición
+  const refrescarLineasDeParada = (codigo) => refrescarLineas([...(lineasEn.get(codigo) || [])].slice(0, 6));
+  // Al arrancar: lo que se pidió hace menos de 3 h ya se aplica, sin hacer ninguna petición
+  // y lo caducado se borra (si no, se queda para siempre ocupando sitio)
   try {
+    for (const key of Array.from({ length: localStorage.length }, (_, k) => localStorage.key(k) || '')) {
+      const caduca = key.startsWith('bussev.calle.') ? 30 * 86400_000 : key.startsWith('bussev.live.') ? 7 * 86400_000 : 0;
+      if (!caduca) continue;
+      let at = 0; try { at = JSON.parse(localStorage.getItem(key))?.at || 0; } catch { /* dañado */ }
+      if (Date.now() - at > caduca) localStorage.removeItem(key);
+    }
     for (let k = 0; k < localStorage.length; k++) {
       const key = localStorage.key(k) || '';
       if (!key.startsWith('bussev.live.recw.')) continue;
-      const n = key.slice('bussev.live.recw.'.length), c = leerCache('recw.' + n, 6 * 3600_000);
-      const por = c && validarVivo(n, c);
+      const n = key.slice('bussev.live.recw.'.length), c = leerCache('recw.' + n, VIVO_MS);
+      const por = c && validarVivo(n, c, { anotar: false });
       if (por) aplicarVivo(n, por);
     }
   } catch { /* sin almacenamiento */ }
@@ -467,6 +515,28 @@
     } finally { clearTimeout(t); }
   }
 
+  /* TUSSAM pide esperar (429): se para la fila ese tiempo y luego se va más despacio */
+  function frenar(res) {
+    let ra = parseInt(res.headers.get('Retry-After') || '', 10);
+    if (!(ra > 0)) ra = 5;
+    pausaHasta = Math.max(pausaHasta, Date.now() + Math.min(Math.max(ra, 3), 60) * 1000);
+    despacioHasta = Date.now() + 5 * 60_000;
+    cupo = Math.min(cupo, 2);
+    throw new HttpError(429);
+  }
+  /* Cualquier otra consulta a la API de TUSSAM (líneas, paradas de una línea): misma fila que los tiempos y 12 s como mucho */
+  async function pedirEnFila(ruta, prioridad = 'baja') {
+    if (pausaHasta - Date.now() > 4000) throw new HttpError(429);
+    await turno(prioridad);
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const res = await fetchApi(ruta, ctrl.signal);
+      if (res.status === 429) frenar(res);
+      return res;
+    } finally { clearTimeout(t); liberar(); }
+  }
+
   async function pedirUnaVez(codigo, prioridad) {
     // TUSSAM ha pedido esperar un buen rato: no te dejamos mirando «Cargando…»; se avisa ya
     // (la pantalla enseña lo último que había y lo vuelve a intentar sola cuando toque)
@@ -495,14 +565,7 @@
           if (r2.ok) { res = r2; try { localStorage.setItem('bussev.formaTiempos', String(i)); } catch { /* sin espacio */ } break; }
         }
       } finally { clearTimeout(t); }
-      if (res.status === 429) {
-        let ra = parseInt(res.headers.get('Retry-After') || '', 10);
-        if (!(ra > 0)) ra = 5;
-        pausaHasta = Math.max(pausaHasta, Date.now() + Math.min(Math.max(ra, 3), 60) * 1000);
-        despacioHasta = Date.now() + 5 * 60_000;
-        cupo = Math.min(cupo, 2);
-        throw new HttpError(429);
-      }
+      if (res.status === 429) frenar(res);
       if (!res.ok) {
         // Lo que dice TUSSAM al rechazarlo (suele explicar qué falta): se enseña bajo «TUSSAM no responde»
         let det = '';
@@ -552,6 +615,7 @@
     if (c && Date.now() - c.at < maxEdad) return c.data;
     if (enVuelo.has(codigo)) return enVuelo.get(codigo);
     const p = pedirATussam(codigo, prioridad).then((data) => {
+      data.at = Date.now();   // cuándo contestó TUSSAM: es la hora que se enseña
       cache.set(codigo, { at: Date.now(), data });
       if (cache.size > 400) cache.delete(cache.keys().next().value);
       guardarUltimo(codigo, data);
@@ -584,7 +648,7 @@
     if (seg[0] === 'paradas' && seg.length >= 2) {
       const codigo = seg[1];
       const p = paradaByCode.get(codigo);
-      if (!p) throw new HttpError(404);
+      if (!p && seg[2] !== 'tiempos') throw new HttpError(404);   // una parada recién creada: TUSSAM sí puede tener sus tiempos
       if (seg.length === 2) return p;
       if (seg[2] === 'lineas') return [...(lineasEn.get(codigo) || [])].sort((a, b) => (ordenLineas.get(a) ?? 999) - (ordenLineas.get(b) ?? 999));
       if (seg[2] === 'tiempos') {
@@ -595,7 +659,7 @@
           const motivo = /auth|token|credencial/i.test(m) ? `no deja iniciar sesión${/\d{3}/.test(m) ? ` (${m.match(/\d{3}/)[0]})` : ''}`
             : /TUSSAM respondió/.test(m) ? String(e.message).slice(0, 130)
             : e?.status && e.status !== 502 ? `responde ${e.status}` : (window.textoError ? window.textoError(e, 'sin respuesta') : 'sin respuesta');
-          return { parada: codigo, nombre: p.nombre, latitud: p.latitud, longitud: p.longitud, tiempos: [], upstream_status: 'unavailable', motivo };
+          return { parada: codigo, nombre: p?.nombre || '', latitud: p?.latitud ?? null, longitud: p?.longitud ?? null, tiempos: [], upstream_status: 'unavailable', motivo };
         }
       }
     }
@@ -608,7 +672,7 @@
         .filter((p) => p.distancia <= radio)
         .sort((a, b) => a.distancia - b.distancia)
         .slice(0, max);
-      const res = await Promise.all(cerca.map((p) => tiempos(p.codigo).then(
+      const res = await Promise.all(cerca.map((p) => tiempos(p.codigo, 'alta', opciones.maxEdad || CACHE_MS).then(
         (t) => ({ ...p, tiempos_status: 'ok', tiempos: t.tiempos.slice(0, 5), ...(t.stale ? { stale: true, cached_at: t.cached_at } : {}) }),
         () => ({ ...p, tiempos_status: 'unavailable', tiempos: [] }),
       )));
@@ -621,5 +685,5 @@
   const ultimo = (codigo) => { const v = leerUltimo(codigo); return v ? { ...v.data, stale: true, cached_at: new Date(v.at).toISOString() } : null; };
   // Pide el token OAuth por adelantado al arrancar, para que la primera consulta no espere a autenticarse
   const precalentar = () => { try { pedirToken().catch(() => {}); } catch { /* da igual */ } };
-  window.BusSevBackend = { get, recorridoVivo, refrescarLineasDeParada, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
+  window.BusSevBackend = { get, recorridoVivo, refrescarLineas, refrescarLineasDeParada, cambiosLinea, get diagVivo() { return diagVivo; }, estadoTarjeta, ultimo, precalentar, HttpError, cancelarFondo, get pausa() { return Math.max(0, pausaHasta - Date.now()); }, get viaServidor() { return usarServidor(); }, generado: D.generado, caduca: D.caduca, caducados };
 })();

@@ -383,8 +383,12 @@ compilando. Lo hace la app al abrir una línea: si TUSSAM da hoy una parada que 
 a más de 80 m del trazado, ese tramo se vuelve a dibujar pasando por ella (primero en recta y, al momento, por las calles
 con OSRM; se guarda 30 días en el móvil). Lo mismo con la parada provisional de un aviso. Las paradas que ya estaban en el
 recorrido guardado no cuentan, aunque estén lejos. Si un desvío cambia las calles pero no las paradas, no se puede saber.
-Las paradas en directo solo se usan si cada sentido se parece a su sentido guardado; si TUSSAM los numera al revés
-(pasa con el A1 nocturno), se les da la vuelta. Si hay muchas paradas fuera del trazado, no se trata como un desvío.
+Las paradas en directo se usan si cada sentido se parece al guardado o, si la línea tiene un recorrido nuevo, si caen
+sobre el trazado oficial o forman un recorrido creíble; si TUSSAM numera los sentidos al revés (el A1 nocturno), se les da
+la vuelta, y si falla uno de los dos no se usa nada. Al cambiar se actualizan a la vez la lista de paradas (con «Parada
+nueva» y las que ya no hace), el mapa, los autobuses y las líneas de cada parada. Si casi todas las paradas son nuevas, el
+recorrido se dibuja entero por las calles. Se guardan 3 horas. A los 20 segundos de abrir la app se repasan solas las
+líneas que parecen cambiadas (una parada guardada a más de 150 m del trazado oficial, o un aviso en tus favoritas).
 
 **Se actualiza solo:** `scripts/actualizar_datos.sh` descarga en cada compilación el trazado oficial más reciente del
 portal de datos abiertos. Si TUSSAM cambia el recorrido de una línea, la siguiente compilación lo coge solo; si el portal

@@ -27,7 +27,7 @@ export function trazadosOficiales(gj, numero) {
   const norm = (r) => String(r ?? '').trim().replace(/^0+(?=.)/, '');
   const out = [];
   for (const f of gj?.features || []) {
-    if (norm(f.properties?.LabelLinea) !== numero || !f.geometry) continue;
+    if (norm(f.properties?.LabelLinea) !== norm(numero) || !f.geometry) continue;
     const cs = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.type === 'MultiLineString' ? f.geometry.coordinates.flat() : [];
     if (cs.length > 1) out.push(cs.map(([lon, lat]) => [lat, lon]));
   }

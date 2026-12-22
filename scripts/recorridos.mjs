@@ -14,7 +14,8 @@ const OSRM = process.env.OSRM_URL || 'https://router.project-osrm.org';
 const ROOT = new URL('..', import.meta.url).pathname;
 const MAX_WAYPOINTS = 80;
 let MAX_AJUSTE = 10;          // el servidor público de OSRM solo encaja trazados de pocas paradas de una vez
-const VERSION_CALCULO = 14;   // 14: el ajuste a las calles de OSM se descarta si algún trozo se aparta más de 50 m del oficial (antes solo la mediana)
+const VERSION_CALCULO = 15;   // 15: la posición de OSM de una parada no vale si se aparta más de 60 m de la de TUSSAM
+                              // 14: el ajuste a las calles de OSM se descarta si algún trozo se aparta más de 50 m del oficial (antes solo la mediana)
                               // 12: la línea empieza y acaba en la 1ª y la última parada; si el oficial nuevo se aparta de las paradas, se queda el dibujo anterior
                               // 11: trazado OFICIAL ajustado a las calles de OSM con la red guardada en la rama «calles-osm»
                               //     (10: oficial + OSRM /match; 9: oficial; 8: OSM solo-TUSSAM; 7: mediana; 6: shapes/OSM/OSRM)
@@ -94,6 +95,8 @@ export function peorParada(pts, stopsLL, otras = []) {
 }
 
 /* 1) Posición real de cada parada según OpenStreetMap (las de TUSSAM a veces caen 50-100 m fuera de la calle) */
+const OSM_MAX_M = 60;
+const metros = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180));
 let osm = new Map(), osmReutilizado = false;
 if (!process.env.BUSSEV_SOLO_FUNCIONES) {
   try {
@@ -117,6 +120,9 @@ if (!process.env.BUSSEV_SOLO_FUNCIONES) {
       : `OpenStreetMap no disponible (${e.message}): se usan las coordenadas de TUSSAM.`);
     osmReutilizado = osm.size > 0;
   }
+  // OpenStreetMap a veces tiene la parada en otra calle (559 y 630, a 300 m de la de TUSSAM: la 41 y la 43 acababan antes
+  // de tiempo). Solo afina: si se aparta más de 60 m de la posición oficial, manda la oficial.
+  for (const [c, pos] of osm) { const p = paradas.get(c); if (!p || metros([p.latitud, p.longitud], pos) > OSM_MAX_M) osm.delete(c); }
   for (const [c, pos] of osm) { const p = paradas.get(c); if (p) { p.latitud = pos[0]; p.longitud = pos[1]; } }
 }
 

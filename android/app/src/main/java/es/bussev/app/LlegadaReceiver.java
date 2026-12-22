@@ -261,13 +261,48 @@ public class LlegadaReceiver extends BroadcastReceiver {
         return t.toUpperCase().replaceAll("[^A-Z0-9]+", " ").trim();
     }
 
-    /** Revisa todos los avisos: los que toca, pregunta a TUSSAM; avisa o reprograma. */
-    static synchronized void revisar(Context c) {
+    /** ¿Toca preguntar ya a TUSSAM por este aviso? (las mismas condiciones que repasar) */
+    private static boolean toca(JSONObject x, long ahora) {
+        long at = x.optLong("at");
+        return ahora <= at + 30 * MIN && x.optLong("revisar", at) <= ahora + 8_000L && at - ahora <= 16 * MIN;
+    }
+
+    /**
+     * Revisa todos los avisos: los que toca, pregunta a TUSSAM; avisa o reprograma. Siempre desde un hilo aparte.
+     * A TUSSAM se le pregunta SIN tener cogido el cerrojo de la lista: la pantalla (hilo principal) también lee la
+     * lista, y antes se quedaba esperando a la red (con mala cobertura, la app se congelaba).
+     */
+    private static final Object REVISANDO = new Object();
+    static void revisar(Context c) {
+        synchronized (REVISANDO) {
+            java.util.Map<Integer, Integer> datos = new java.util.HashMap<>();
+            java.util.Map<String, List<TussamTiempos.Llegada>> porParada = new java.util.HashMap<>();
+            java.util.Set<Integer> preguntados = new java.util.HashSet<>();
+            JSONArray a = leer(c);
+            long ahora = System.currentTimeMillis();
+            for (int i = 0; i < a.length(); i++) { JSONObject x = a.optJSONObject(i); if (x != null && toca(x, ahora)) preguntados.add(x.optInt("id")); }
+            String token = null;
+            boolean tokenProbado = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject x = a.optJSONObject(i);
+                if (x == null || !toca(x, ahora)) continue;
+                try {
+                    if (!tokenProbado) { tokenProbado = true; token = TussamTiempos.token(false); }
+                    if (token == null) break;
+                    String cod = x.optString("codigo");
+                    if (!porParada.containsKey(cod)) porParada.put(cod, TussamTiempos.tiempos(cod, token));   // dos avisos en la misma parada: una consulta
+                    Integer seg = segundos(porParada.get(cod), x.optString("linea"), x.optString("destino"));
+                    if (seg != null) datos.put(x.optInt("id"), seg);
+                } catch (Exception ignored) { /* sin red o TUSSAM no contesta */ }
+            }
+            repasar(c, datos, preguntados);
+        }
+    }
+
+    /** Con lo que ha dicho TUSSAM (segundos por aviso), avisa o reprograma. Sin red: es cosa de milisegundos. */
+    private static synchronized void repasar(Context c, java.util.Map<Integer, Integer> datos, java.util.Set<Integer> preguntados) {
         long ahora = System.currentTimeMillis();
-        JSONArray a = leer(c), quedan = new JSONArray();
-        SharedPreferences cred = c.getSharedPreferences(BusSevWidgetProvider.PREFS, Context.MODE_PRIVATE);
-        String token = null;
-        boolean tokenProbado = false;
+        JSONArray a = leer(c), quedan = new JSONArray();   // se vuelve a leer: puede que hayas quitado o puesto alguno mientras
         for (int i = 0; i < a.length(); i++) {
             JSONObject x = a.optJSONObject(i);
             if (x == null) continue;
@@ -279,17 +314,15 @@ public class LlegadaReceiver extends BroadcastReceiver {
                 if (revisar > ahora + 8_000L) { quedan.put(x); continue; }
                 // Lejos todavía: se mira de nuevo cuando falten 15 minutos para avisar
                 if (at - ahora > 16 * MIN) { x.put("revisar", at - 15 * MIN); quedan.put(x); continue; }
-                Integer seg = null;
-                try {
-                    if (!tokenProbado) { tokenProbado = true; token = TussamTiempos.token(cred); }
-                    if (token != null) seg = segundos(TussamTiempos.tiempos(x.optString("codigo"), token), x.optString("linea"), x.optString("destino"));
-                } catch (Exception ignored) { /* sin red o TUSSAM no contesta */ }
+                Integer seg = datos.get(x.optInt("id"));
                 // Si la app acaba de enseñar menos tiempo (otra respuesta de TUSSAM), manda lo de la app:
                 // así la notificación dice lo mismo que la pantalla y el aviso salta a la vez
                 if (ahora - x.optLong("cuandoApp", 0) < 40_000L) {
                     int app = x.optInt("segApp", -1);
                     if (app >= 0 && (seg == null || app < seg)) seg = app;
                 }
+                // Puesto mientras se preguntaba por los demás: le toca en la próxima vuelta (no se avisa a ciegas)
+                if (seg == null && !preguntados.contains(x.optInt("id"))) { quedan.put(x); continue; }
                 if (x.optBoolean("avisado", false)) {
                     // Ya avisado: la cuenta atrás (y la isla) siguen hasta que el autobús pasa
                     int ult = x.optInt("segUlt", -1);
