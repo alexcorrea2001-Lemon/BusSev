@@ -140,7 +140,7 @@ fmt = lambda t: f'{t[:4]}-{t[4:6]}-{t[6:]}' if t and len(t) == 8 else ''
 out = {'generado': fmt(feed.get('feed_start_date', '')), 'caduca': fmt(feed.get('feed_end_date', '')),
        'linea': {'numero': 'M1', 'nombre': 'Metro de Sevilla · ' + ' '.join((r.get('route_long_name') or r.get('route_short_name') or 'Línea 1').split()), 'color': color, 'metro': True},
        'estaciones': sorted(estaciones, key=lambda e: e['codigo']), 'recorridos': recorridos,
-       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios}}
+       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP} if ESP else {}), 'l': horarios}}
 if len(estaciones) < 5: sys.exit('Muy pocas estaciones: algo raro')
 open(OUT, 'w', encoding='utf8').write('/* Metro de Sevilla (GTFS oficial, Punto de Acceso Nacional): estaciones, recorrido y horario. */\nwindow.BUSSEV_METRO=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
 print(f"Metro: {len(estaciones)} estaciones, sentidos {[len(canon[k]) for k in principales]}, viajes por tipo de día {[len(x) for x in horarios['M1|1']['v'] if not isinstance(x, int)]}, tipos de día {DIA_GRUPO}, {os.path.getsize(OUT) // 1024} KB.")

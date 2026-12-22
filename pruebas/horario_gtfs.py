@@ -85,9 +85,8 @@ assert sal == [360, 720, 1410], sal      # 06:00, 12:00, 23:30 los laborables
 # Días especiales: el calendario oficial manda sobre «es jueves»
 assert {k: v for k, v in H['dias'].items() if k not in ('lun', 'mar', 'mie', 'jue', 'vie', 'sab', 'dom')} == {'e1': 4, 'e2': 5}, H['dias']
 assert H['esp'] == {'2026-12-24': 'e1', '2026-12-25': 'e2', '2026-12-31': 'e1', '2027-01-01': 'dom', '2027-01-06': 'dom'}, H['esp']   # el 22 es otro servicio con el mismo horario: día normal; el 1 no trae nada (hueco): festivo
-assert (H['espDe'], H['espA']) == ('2026-12-01', '2027-01-17'), H
 dt = open(f'{T}/calendar_data.js', encoding='utf8').read(); D = json.loads(dt[dt.index('{'):dt.rindex('}') + 1])
-assert D['esp'] == H['esp'] and D['espDe'] == H['espDe']
+assert D['esp'] == H['esp']
 l = next(x for x in D['lineas'] if x['numero'] == '29')
 assert l['horario']['e1'][0] == ['06:00', '20:30'] and l['horario']['e2'][0] == ['16:00', '23:00'], l['horario']
 print('OK días especiales:', H['esp'])

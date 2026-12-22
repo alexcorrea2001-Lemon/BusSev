@@ -151,22 +151,52 @@ function tipoDia(d = new Date()) {
 const DIAS_HORARIO = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];   // como getDay(): 0 = domingo
 const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const NOMBRE_TIPO = { lun: '', mar: '', mie: '', jue: '', vie: '', lab: '', sab: 'Sábados', dom: 'Domingos y festivos' };
-/* Qué horario toca un día: 'lun'…'dom', o una ficha de día especial ('e1', 'v2'…) si el calendario oficial de TUSSAM
-   dice que ese día circula otra cosa (24, 25 y 31 de diciembre, Reyes, puentes, Feria…). D es quien trae el calendario:
-   los datos de TUSSAM, los horarios por parada, el metro o Cercanías (cada uno tiene el suyo). */
+/* Qué horario toca un día: 'lun'…'dom', o una ficha de día especial ('e1', 'v2'…) si el calendario oficial dice que ese
+   día circula otra cosa. D es quien trae el calendario: los datos de TUSSAM, los horarios por parada, el metro o Cercanías.
+   El de TUSSAM no marca los festivos (en diciembre de 2026 daba el 8 y el 25 como días normales): si una fecha no viene
+   marcada, vale la regla de siempre, festivo = domingo. */
+const diaServicio = (d) => new Date(d.getTime() - 4 * 3600_000);
 function tipoHorarioHoy(d = new Date(), D = window.BUSSEV_DATA) {
-  const dia = new Date(d.getTime() - 4 * 3600_000), f = claveDia(dia), sem = DIAS_HORARIO[dia.getDay()];
-  if (D?.espDe && f >= D.espDe && f <= D.espA) return D.esp?.[f] || sem;
-  return tipoDia(dia) === 'festivo' ? 'dom' : sem;   // sin calendario para ese día: la regla de siempre
+  const dia = diaServicio(d);
+  return D?.esp?.[claveDia(dia)] || (tipoDia(dia) === 'festivo' ? 'dom' : DIAS_HORARIO[dia.getDay()]);
 }
-const esEspecial = (t) => /^e\d/.test(t || '');   // las 'v…' solo cambian algún viaje: no merece avisar
+/* Lo que TUSSAM anuncia cada año para Navidad y no pone en su archivo de horarios (aviso «Servicio especial Navidad»):
+   el 24 y el 31 la última salida es entre las 21:00 y las 21:30 (la 3, entre las 20:45 y las 21:00) y las nocturnas
+   empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. Minutos desde las 0:00. Para los cálculos se cuenta con la
+   hora más temprana: mejor quedarse corto que mandarte a esperar un autobús que ya no sale. */
+const REGLAS_DIA = {
+  '12-24': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1310, 1310] }, noche: [1320, 1560], txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 2:00' },
+  '12-31': { hasta: 1260, tope: 1290, por: { '03': [1245, 1260], T1: [1560, 1560] }, noche: [1320, 1740], nocheComo: 'vie', txt: 'Los autobuses terminan hacia las 22:00: última salida entre las 21:00 y las 21:30. Las líneas nocturnas, de 22:00 a 5:00' },
+  '12-25': { desde: 540, txt: 'Los autobuses empiezan a las 9:00 y van con horario de festivo: pasan menos' },
+  '01-01': { desde: 540, txt: 'Los autobuses empiezan a las 9:00 y van con horario de festivo: pasan menos' },
+};
+/* La regla de ese día para una línea (o la general, sin línea): null si no hay o si el calendario oficial ya lo trae */
+function reglaDia(d = new Date(), linea = null, D = window.BUSSEV_DATA) {
+  const f = claveDia(diaServicio(d)), r = REGLAS_DIA[f.slice(5)];
+  if (!r || D?.esp?.[f]) return null;
+  if (linea == null) return r;
+  if (/^A\d/.test(linea)) return r.noche ? { desde: r.noche[0], hasta: r.noche[1], como: r.nocheComo, nocturna: true } : null;   // el 25 y el 1, las nocturnas van como siempre
+  const [hasta, tope] = r.por?.[linea] || [r.hasta, r.tope];
+  return { desde: r.desde, hasta, tope };
+}
+const esEspecial = (t) => /^e\d|^regla$/.test(t || '');   // las 'v…' solo cambian algún viaje: no merece avisar
 const DIAS_CON_NOMBRE = { '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja', '01-01': 'Año Nuevo', '01-05': 'víspera de Reyes', '01-06': 'Reyes' };
 const nombreDelDia = (d) => DIAS_CON_NOMBRE[claveDia(d).slice(5)] || '';
 function nombreTipo(t, d = new Date()) {
   if (!esEspecial(t)) return NOMBRE_TIPO[t] || '';
-  return `Horario especial de ${nombreDelDia(new Date(d.getTime() - 4 * 3600_000)) || 'hoy'}`;
+  return `Horario especial de ${nombreDelDia(diaServicio(d)) || 'hoy'}`;
 }
 function horasHoy(l, sentido = 1, d = new Date()) {
+  const R = l?.numero ? reglaDia(d, l.numero) : null;
+  if (R?.nocturna) return { ini: hhmmDe(R.desde), fin: hhmmDe(R.hasta), tipo: 'regla', ult: `última salida del Prado a las ${hhmmDe(R.hasta)}` };
+  const h = horasNormales(l, sentido, d);
+  if (!R || !h.ini || !h.fin) return h;
+  const m = (t) => { const x = Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)); return x < 240 ? x + 1440 : x; };
+  if (R.desde && m(h.ini) < R.desde) return { ...h, ini: hhmmDe(R.desde), tipo: 'regla' };
+  if (R.hasta && m(h.fin) > R.hasta) return { ...h, fin: hhmmDe(R.tope), tipo: 'regla', ult: R.tope > R.hasta ? `última salida entre las ${hhmmDe(R.hasta)} y las ${hhmmDe(R.tope)}` : `última salida sobre las ${hhmmDe(R.tope)}` };
+  return h;
+}
+function horasNormales(l, sentido, d) {
   const t = tipoHorarioHoy(d), par = l?.horario?.[t]?.[sentido - 1];
   if (par) return { ini: par[0], fin: par[1], tipo: t };
   if (l?.horario && !l.horario[t] && Object.keys(l.horario).length) return { ini: null, fin: null, tipo: t, noHoy: true };
@@ -183,12 +213,14 @@ function horasLinea(l, d = new Date()) {
   if (noche) return noche;
   const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const tarde = (t) => (m(t) < 240 ? m(t) + 1440 : m(t));
-  return { ini: ok.map((h) => h.ini).sort((a, b) => m(a) - m(b))[0], fin: ok.map((h) => h.fin).sort((a, b) => tarde(b) - tarde(a))[0], tipo: ok[0].tipo };
+  const ultima = [...ok].sort((a, b) => tarde(b.fin) - tarde(a.fin))[0], especial = ok.find((h) => h.tipo === 'regla');
+  return { ini: ok.map((h) => h.ini).sort((a, b) => m(a) - m(b))[0], fin: ultima.fin, tipo: (especial || ok[0]).tipo, ...(ultima.ult ? { ult: ultima.ult } : {}) };
 }
 /* Cómo decir el último autobús: si pasa de medianoche y casi enlaza con el primero del día siguiente, es que
    circula toda la noche (la 29 los viernes y sábados); si pasa de la 1 de la madrugada, se dice «de madrugada». */
 function textoUltimo(h) {
   if (!h?.ini || !h?.fin) return null;
+  if (h.ult) return { txt: h.ult };
   const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const ini = m(h.ini), fin = m(h.fin);
   if (fin < ini && fin + 1440 - ini >= 1440 - 45) return { todaNoche: true, txt: 'circula toda la noche' };
@@ -257,17 +289,20 @@ function horarioDe(k, d = new Date()) {
   const H = esMetro(k) ? window.BUSSEV_METRO?.horarios : esCercanias(k) ? window.BUSSEV_CERCANIAS?.horarios : window.BUSSEV_HORARIOS;
   const e = H?.l?.[k];
   if (!e?.m) return null;
-  let t = tipoHorarioHoy(d, H);
-  if (H.dias?.[t] == null) t = tipoDia(new Date(d.getTime() - 4 * 3600_000)) === 'festivo' ? 'dom' : DIAS_HORARIO[new Date(d.getTime() - 4 * 3600_000).getDay()];
+  const R = esTren(k) ? null : reglaDia(d, k.split('|')[0], H);
+  let t = R?.como || tipoHorarioHoy(d, H);
+  if (H.dias?.[t] == null) t = tipoHorarioHoy(d, null);
   const g = H.dias?.[t];
   if (g == null) return null;
-  const ck = `${k}#${g}`, c = _horCache.get(ck);
+  const ck = `${k}#${g}#${R ? `${R.desde}-${R.hasta}` : ''}`, c = _horCache.get(ck);
   if (c && c.e === e) return c.r;
   let v = e.v?.[g];
   if (typeof v === 'number') v = e.v[v];   // igual que otro día: solo se guarda su número
   const ult = e.m.length - 1;
   let s0 = 0;
-  const viajes = (v || []).map((x) => { const [dd, a, b] = Array.isArray(x) ? x : [x, 0, ult]; s0 += dd; return [s0, a, b]; });
+  let viajes = (v || []).map((x) => { const [dd, a, b] = Array.isArray(x) ? x : [x, 0, ult]; s0 += dd; return [s0, a, b]; });
+  // Días con regla (24, 25 y 31 de diciembre, 1 de enero): solo los viajes que salen dentro del horario de ese día
+  if (R) viajes = viajes.filter(([x, a]) => { const sale = x + (e.m[a] || 0); return (R.desde == null || sale >= R.desde) && (R.hasta == null || sale <= R.hasta); });
   const r = esTren(k) ? { m: e.m, viajes } : ajustarHorario(k, { m: e.m, viajes });
   _horCache.set(ck, { e, r });
   return r;
@@ -410,8 +445,8 @@ function horarioParadaHTML(codigo, d = new Date()) {
   const pasos = pasosParada(codigo, d);
   if (!pasos || !pasos.length) return '';
   const ahora = minutoServicio(d);
-  const tipoHoy = tipoHorarioHoy(d, window.BUSSEV_HORARIOS);
-  const nombreDia = { lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo y festivo' }[tipoHoy] || (esEspecial(tipoHoy) ? nombreTipo(tipoHoy, d).replace(/^H/, 'h') : DIAS_LARGOS[new Date(d.getTime() - 4 * 3600_000).getDay()]);
+  const R = reglaDia(d, null, window.BUSSEV_HORARIOS), tipoHoy = R ? 'regla' : tipoHorarioHoy(d, window.BUSSEV_HORARIOS);
+  const nombreDia = { lun: 'lunes', mar: 'martes', mie: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', dom: 'domingo y festivo' }[tipoHoy] || (esEspecial(tipoHoy) ? nombreTipo(tipoHoy, d).replace(/^H/, 'h') : DIAS_LARGOS[diaServicio(d).getDay()]);
   const filas = pasos.map((p) => {
     const r = resumenPasos(p, ahora), l = lineaFor(p.linea);
     const ult = r.ultimo >= 1440 ? `${hhmmDe(r.ultimo)} (de madrugada)` : hhmmDe(r.ultimo);
@@ -421,16 +456,16 @@ function horarioParadaHTML(codigo, d = new Date()) {
     return `<li>${badge(etiquetaLinea(l?.numero || p.linea), l?.color, { href: `#linea-${encodeURIComponent(l?.numero || p.linea)}` })}<div><b>${haciaHTML(p.destino)}</b><span>Primero ${hhmmDe(r.primero)} · último ${ult}</span>${estado}</div></li>`;
   }).join('');
   return `<details class="card p-horario"><summary><span class="p-hor-t">${VACIO_IC.reloj}Horario en esta parada</span><small>hoy, ${nombreDia}</small></summary>
-    <ul class="h-lista">${filas}</ul>
+    ${R ? `<p class="small"><b>${esc(R.txt)}.</b></p>` : ''}<ul class="h-lista">${filas}</ul>
     <p class="small muted">Horas a las que pasa por aquí según el horario oficial (aproximadas: con tráfico puede variar unos minutos).</p></details>`;
 }
 function servicioHoyHTML(d = new Date()) {
-  const medio = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12), dia = tipoDia(medio), tipo = tipoHorarioHoy(medio), nombre = nombreDelDia(medio);
+  const medio = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12), dia = tipoDia(medio), R = reglaDia(medio), tipo = R ? 'regla' : tipoHorarioHoy(medio), nombre = nombreDelDia(medio);
   const esp = esEspecial(tipo);
   if (dia === 'laborable' && !esp && tipo !== 'dom' && tipo !== 'sab') return '';
   const cab = (n) => n.charAt(0).toUpperCase() + n.slice(1);
   // Mismo formato que el botón «Ver avisos de TUSSAM»: icono en un círculo, título y una línea debajo
-  const [tit, sub] = esp ? [nombre ? `${cab(nombre)}: horario especial` : dia === 'festivo' ? 'Hoy es festivo: horario especial' : 'Hoy hay horario especial', 'TUSSAM cambia las horas: mira el primer y el último autobús de tu línea']
+  const [tit, sub] = esp ? [nombre ? `${cab(nombre)}: horario especial` : dia === 'festivo' ? 'Hoy es festivo: horario especial' : 'Hoy hay horario especial', R ? R.txt : 'TUSSAM cambia las horas: mira el primer y el último autobús de tu línea']
     : dia === 'festivo' ? ['Hoy es festivo', tipo === 'dom' ? 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses' : tipo === 'sab' ? 'TUSSAM va con horario de sábado' : 'TUSSAM va con su horario normal']
       : dia === 'domingo' ? ['Horario de domingo', 'Horario reducido: pasan menos autobuses que entre semana']
         : dia === 'sabado' && tipo === 'dom' || dia === 'laborable' && tipo === 'dom' ? ['Hoy, horario de domingo', 'TUSSAM va con horario de domingos y festivos: pasan menos autobuses']
@@ -2732,7 +2767,7 @@ const spin = (on) => $('#btn-refresh').classList.toggle('spinning', !!on);
 
 /* Autobuses nocturnos (Búho): se enseñan en Favoritas desde las 23:50 (poco antes de que empiecen a salir)
    hasta las 6 de la mañana, con su última hora */
-function esHoraNoche(d = new Date()) { const h = d.getHours(); return h < 6 || (h === 23 && d.getMinutes() >= 50); }
+function esHoraNoche(d = new Date()) { const h = d.getHours(); if (h >= 22 && reglaDia(d)?.noche) return true; return h < 6 || (h === 23 && d.getMinutes() >= 50); }
 function lineasNocturnas() {
   return [...cache.lineaByNum.values()]
     .filter((l) => l.nocturna || /^A\d/.test(String(l.numero || '')))
@@ -3303,7 +3338,7 @@ views.lineas = (el) => {
       const render = () => {
         const f = FAMILIAS.find((x) => x.id === fam) || FAMILIAS[0];
         const rows = lineas.filter(f.test).map((l) => `<a class="row" href="#linea-${esc(l.numero)}">${badge(l.numero, l.color)}
-            <div class="row-main"><b>${esc(l.nombre)}</b><span>${(() => { const h = horasLinea(l); return h.ini && h.fin ? (textoUltimo(h).todaNoche ? `Hoy circula toda la noche` : `Primer y último bus${NOMBRE_TIPO[h.tipo] ? ` (${NOMBRE_TIPO[h.tipo].toLowerCase()})` : ''}: ${esc(h.ini)}–${esc(h.fin)}`) : h.noHoy ? `Hoy no circula` : 'Consulta el recorrido'; })()}</span></div>${ICON.chev}</a>`).join('');
+            <div class="row-main"><b>${esc(l.nombre)}</b><span>${(() => { const h = horasLinea(l); return h.ini && h.fin ? (textoUltimo(h).todaNoche ? `Hoy circula toda la noche` : `Primer y último bus${nombreTipo(h.tipo) ? ` (${nombreTipo(h.tipo).replace(/^./, (c) => c.toLowerCase())})` : ''}: ${esc(h.ini)}–${esc(h.fin)}`) : h.noHoy ? `Hoy no circula` : 'Consulta el recorrido'; })()}</span></div>${ICON.chev}</a>`).join('');
         el.innerHTML = `<div class="stack"><div class="page-head"><h1>Líneas</h1><p>Recorrido, horario y autobuses en directo.</p></div>
           <div class="filters desliza" role="group" aria-label="Tipo de línea">${FAMILIAS.map((x) => `<button class="chip" type="button" data-fam="${x.id}" aria-pressed="${x.id === fam}">${x.label}</button>`).join('')}</div>
           <div class="list lin-sep">${rows || '<div class="board-empty">No hay líneas en este grupo.</div>'}</div>

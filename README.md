@@ -409,8 +409,12 @@ y la compilación sigue. Los datos nuevos (y el trazado oficial) también se gua
 **Días especiales.** El calendario oficial dice qué servicio circula cada fecha. `scripts/dias_servicio.py` compara el de cada
 día con el normal de ese día de la semana: si un jueves circula como un domingo, o con un horario que no es de ningún día
 (24, 25 y 31 de diciembre, puentes…), se apunta la fecha y la app usa ese horario en la línea, la parada y Cómo llegar.
-Lo mismo para el Metro y Cercanías, cada uno con su calendario. Fuera de las fechas que cubre, vale la regla de siempre:
-festivo = domingo (también el lunes siguiente si el festivo cae en domingo).
+Lo mismo para el Metro y Cercanías, cada uno con su calendario. El archivo de **TUSSAM no marca los festivos ni la
+Navidad**, así que para esas fechas la app pone las reglas ella (`REGLAS_DIA` y `festivosDe` en `www/app.js`): festivo =
+horario de domingo (también el lunes siguiente si el festivo cae en domingo), y lo que TUSSAM anuncia cada año en su aviso
+«Servicio especial Navidad»: el 24 y el 31 de diciembre las últimas salidas son entre las 21:00 y las 21:30 y las
+nocturnas empiezan a las 22:00; el 25 y el 1 se empieza a las 9:00. Si algún año cambia, hay que cambiarlo ahí; si TUSSAM
+lo mete en su archivo, manda el archivo.
 
 **Cada día** (workflow *Datos por internet*, `.github/workflows/datos.yml`) GitHub mira si TUSSAM, Metro o
 Renfe han publicado horarios o recorridos nuevos (por ejemplo, cuando una línea cambia de recorrido). Si los hay, los

@@ -158,6 +158,6 @@ if len(lineas) < 2 or len(estaciones) < 5:
     en_sev = sum(1 for sid in stops if en_capital(sid))
     sys.exit(f'Datos raros: {len(lineas)} líneas, {len(estaciones)} estaciones (rutas {len(routes)}, viajes {len(trips)}, estaciones en Sevilla {en_sev}, viajes por Sevilla {len(de_sevilla)})')
 out = {'lineas': lineas, 'estaciones': sorted(estaciones, key=lambda e: e['codigo']), 'recorridos': recorridos,
-       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios}}
+       'horarios': {'dias': DIA_GRUPO, **({'esp': ESP} if ESP else {}), 'l': horarios}}
 open(OUT, 'w', encoding='utf8').write('/* Cercanías Renfe de Sevilla (GTFS oficial de Renfe): estaciones, recorridos y horario. */\nwindow.BUSSEV_CERCANIAS=' + json.dumps(out, ensure_ascii=False, separators=(',', ':')) + ';\n')
 print(f"Cercanías: líneas {[l['etiqueta'] for l in lineas]}, {len(estaciones)} estaciones, tipos de día {DIA_GRUPO}, {os.path.getsize(OUT) // 1024} KB.")

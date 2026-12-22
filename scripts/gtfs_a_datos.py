@@ -233,11 +233,11 @@ for c in sorted(usadas, key=lambda x: int(x) if x.isdigit() else 10**9):
     paradas.append(p)
 fi, ff = feed['feed_start_date'], feed['feed_end_date']
 data = {'generado': f'{fi[:4]}-{fi[4:6]}-{fi[6:]}', 'caduca': f'{ff[:4]}-{ff[4:6]}-{ff[6:]}', 'fuente': 'GTFS oficial de TUSSAM (Punto de Acceso Nacional)',
-        **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}),
+        **({'esp': ESP} if ESP else {}),
         'paradas': paradas, 'lineas': lineas, 'recorridos': recorridos}
 open(OUT, 'w', encoding='utf8').write(f"/* Paradas, líneas y recorridos de TUSSAM. Fuente: GTFS oficial, válido del {data['generado']} al {data['caduca']}. */\nwindow.BUSSEV_DATA=" + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
 # Horario de cada parada: archivo aparte (www/horarios.js), que la app carga solo cuando hace falta
-hor = {'generado': data['generado'], 'caduca': data['caduca'], 'dias': DIA_GRUPO, **({'esp': ESP, 'espDe': ESP_DE, 'espA': ESP_A} if ESP_DE else {}), 'l': horarios_out}
+hor = {'generado': data['generado'], 'caduca': data['caduca'], 'dias': DIA_GRUPO, **({'esp': ESP} if ESP else {}), 'l': horarios_out}
 open(OUT + '.horarios.js', 'w', encoding='utf8').write("/* Horario de cada parada (GTFS oficial de TUSSAM): por línea|sentido, minutos desde cabecera ('m') y salidas por tipo de día ('v', en diferencias). */\nwindow.BUSSEV_HORARIOS=" + json.dumps(hor, ensure_ascii=False, separators=(',', ':')) + ';\n')
 if ESP_DE: print(f'Días especiales hasta {ESP_A}:', ', '.join(f'{k} {v}' for k, v in ESP.items()) or 'ninguno')
 for fi_ in FICHAS:

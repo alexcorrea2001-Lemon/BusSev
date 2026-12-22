@@ -167,8 +167,15 @@ jobs:
           BUSSEV_KEY_PASSWORD: ${{ secrets.BUSSEV_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --stacktrace -PbussevVersionCode=$NUMERO -PbussevVersionName=$VERSION
+          # El servidor de donde se bajan las piezas de Android a veces dice «demasiadas peticiones» (429): se reintenta
+          set -o pipefail; ok=no
+          for intento in 1 2 3; do
+            if ./gradlew assembleRelease --no-daemon --stacktrace -PbussevVersionCode=$NUMERO -PbussevVersionName=$VERSION 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then ok=si; break; fi
+            grep -qE "status code (429|5[0-9][0-9])|Could not (GET|HEAD|resolve)|timed out" "$RUNNER_TEMP/gradle.log" || break   # un error del código no se arregla repitiendo
+            [ "$intento" = 3 ] || { echo "Fallo al descargar: nuevo intento en $((intento * 60)) s"; sleep $((intento * 60)); }
+          done
           rm -f "$RUNNER_TEMP/bussev.keystore"
+          [ "$ok" = si ]
 
       - name: Renombrar APK
         if: steps.seguir.outputs.si == 'si'
