@@ -45,8 +45,8 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **La más cercana, arriba** (opcional, en Ajustes): se ordenan solas según dónde estés; en casa sale primero «Casa»
   y en el trabajo, «Trabajo». Usa la última ubicación del móvil, sin preguntar.
 - Arriba, **una fila baja** con los **avisos de TUSSAM** que afectan a tus líneas y, del 1 de diciembre al 15 de
-  enero, **«Tu año»**. La felicitación de cada fiesta (Navidad, Feria…) cabe en una línea; se apaga en
-  *Ajustes → Apariencia* si no la quieres. Así tus paradas se ven casi desde el principio.
+  enero, **«Tu año»**. Cada fiesta (Navidad, Nochevieja, Reyes, Semana Santa, Feria…) tiene un cuadro con su dibujo, su
+  remate (nieve, flecos, volantes…) y el **horario de ese día** si no es el normal; se apaga en *Ajustes → Apariencia*.
 - Te avisa de lo que importa hoy: **buses nocturnos** (plegados, se abren cuando quieres), **servicios especiales**
   (Feria, Semana Santa), **festivos, fines de semana y días con horario especial** (Nochebuena, Nochevieja…), **saldo bajo** o **tarjeta a punto de caducar**, y si estás
   **sin conexión**. Si ese día no hay ningún autobús (de noche, o TUSSAM no responde), lo dice claro en vez de dejar la lista vacía.
@@ -280,7 +280,8 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - **Sonido del aviso de llegada**: campanas, ding-dong, marimba o estación (se repite 3 veces), con botón para probarlo.
 - **Cielo de Sevilla** (opcional): la barra de arriba se pinta con el cielo real de Sevilla — amanecer, día,
   atardecer o noche con estrellas y la luna en su fase — y nubes o lluvia si las hay (previsión de Open-Meteo).
-- **Temáticas** que cambian solas: Navidad, Semana Santa, Feria y Halloween, con adornos y, si quieres,
+- **Temáticas** que cambian solas: Navidad (Nochevieja, Año Nuevo y Reyes, con sus propios colores), Semana Santa,
+  Feria y Halloween, con adornos y, si quieres,
   **pasos, coches de caballos o carrozas** en el mapa en vez de autobuses. Y **Expo 92** (elegible cuando quieras):
   los iconos de la Expo cayendo, la esfera y el monorraíl cruzando la barra de arriba.
 - **Tipo de letra**: Atkinson (la de siempre), Nunito (más redondeada) o Lexend (más abierta). Las horas y los

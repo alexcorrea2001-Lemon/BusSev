@@ -35,6 +35,21 @@ chip('reyes').click(); await a.espera(100); assert.ok(a.$('.topbar #fiesta-cielo
 chip('anonuevo').click(); await a.ir('#favoritas', 700); assert.match(saludo(), /Feliz Año Nuevo 2027/, saludo());
 await a.ir('#ajustes-apariencia', 400); chip('').click(); await a.espera(100);
 assert.equal(a.w.document.documentElement.dataset.dia, undefined); await a.ir('#favoritas', 700); assert.match(saludo(), /Feliz Navidad/);
+// 3b) Cada día con su color, su dibujo y su remate; el horario va dentro del cuadro y no se repite debajo
+for (const [t, borde] of [['navidad', 'nieve'], ['semanasanta', 'fleco'], ['feria', 'volante'], ['halloween', 'goteo']]) {
+  ev(`settings.tematica = '${t}'; applyTheme()`); const c = a.$('#fav-fiesta .saludo-fiesta'); assert.equal(c.dataset.borde, borde, t); assert.ok(c.querySelector('.sf-dib svg'), t + ': dibujo'); assert.ok(!/\p{Extended_Pictographic}/u.test(c.querySelector('b').textContent), 'sin emoji');
+}
+ev(`settings.tematica = 'navidad'; applyTheme()`);
+const acento = () => a.w.document.documentElement.style.getPropertyValue('--accent'), rojo = acento();
+ev(`pruebaDia = 'nochevieja'; applyTheme()`); const oro = acento(); assert.notEqual(oro, rojo); assert.equal(a.$('.saludo-fiesta').dataset.borde, 'dorado');
+ev(`pruebaDia = 'reyes'; applyTheme()`); assert.ok(acento() !== oro && acento() !== rojo, 'Reyes, el suyo'); ev(`pruebaDia = null; applyTheme()`); assert.equal(acento(), rojo);
+const cuadro = (y, m, d) => ev(`saludoFiestaHTML(new Date(${y}, ${m}, ${d}, 11))`).replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+assert.match(cuadro(2026, 11, 24), /Feliz Nochebuena!.*Última salida, entre las 21:00 y las 21:30\. Nocturnas hasta las 2:00/); assert.match(cuadro(2026, 11, 20), /Horario de domingo/); assert.doesNotMatch(cuadro(2026, 11, 22), /Horario|salida/, 'un martes corriente, sin horario');
+assert.equal(a.$('#fav-dia').textContent, '', 'con el cuadro, el horario no sale dos veces');
+ev(`globalThis._s = servicioHoyHTML; servicioHoyHTML = () => '<p>X</p>'; settings.felicitaciones = false; pintarFiesta()`); assert.equal(saludo(), ''); assert.equal(a.$('#fav-dia').textContent, 'X', 'sin felicitación, el aviso de siempre');
+ev(`servicioHoyHTML = _s; settings.felicitaciones = true; pintarFiesta()`);
+// Lo que cae va por los lados
+for (const sp of a.w.document.querySelectorAll('#fiesta span')) { const x = parseFloat(sp.style.left); assert.ok(x <= 4 || x >= 90, 'por los lados: ' + x); }
 // las piezas nuevas existen
 for (const k of ['gorro', 'uvas', 'copa', 'reloj', 'serpentina', 'confeti', 'fuego', 'corona', 'caramelo', 'trineo', 'camellos']) assert.ok(ev(`!!PIEZAS[${JSON.stringify(k)}]`), k);
 // 4) Vehículos de fiesta
