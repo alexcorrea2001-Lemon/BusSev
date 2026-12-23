@@ -33,7 +33,7 @@ assert.equal(lista().join(), v10.join(), 'la LISTA de paradas es la de hoy');
 assert.equal(a.w.document.querySelectorAll('#l-stops .tl-nueva').length, 4, 'las nuevas van marcadas');
 const cambios = a.$('#l-cambios').textContent;
 assert.match(cambios, /4 paradas nuevas/); assert.match(cambios, /1087/);
-assert.match(a.$('#l-horario').textContent, new RegExp(`${v10.length} paradas`));
+assert.match(a.$('#l-npar').textContent, new RegExp(`${v10.length} paradas`));
 // los autobuses se colocan con la misma forma que el dibujo (antes, con la de las paradas viejas)
 assert.equal(await ev(`getRuta('10').then((r) => r[1].every((p) => p.vivo) && getShape('10', 1, r[1]) === getShape('10', 1, r[1], true) && getShape('10', 1, r[1]).idx.length === r[1].length)`), true);
 

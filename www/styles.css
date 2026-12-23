@@ -139,7 +139,7 @@ main { position: relative; overflow: hidden; min-height: 0; }
 .board { list-style: none; margin: 0; padding: 0 0 4px; }
 .arr { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .arr-dest { min-width: 0; }
-.arr-dest b { display: block; font-weight: 700; font-size: 15px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arr-dest b { font-weight: 700; font-size: 15px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: break-word; }
 .arr-dest span { font-size: 13px; color: var(--muted); }
 .arr-times { display: flex; align-items: baseline; gap: 8px; font-family: var(--font-board); font-variant-numeric: tabular-nums; }
 .t-main { font-weight: 700; font-size: 26px; line-height: 1; }
@@ -336,7 +336,8 @@ main { position: relative; overflow: hidden; min-height: 0; }
 .card.fav .fav-alias { color: var(--card-alias, var(--fc, var(--accent))); }
 .card.fav .t-now { background: var(--card-now-bg, var(--albero)); color: var(--card-now-ink, var(--albero-ink)); }
 /* En Ajustes no hace falta el buscador de paradas/calle/línea */
-body[data-view="ajustes"] .topbar .search { display: none; }
+/* Pantallas con su propia tarea: sin buscador arriba, para que quepa más */
+body:is([data-view="ajustes"], [data-view="parada"], [data-view="linea"], [data-view="ruta"]) .topbar .search { display: none; }
 .aj-buscar { box-shadow: var(--shadow); }
 .aj-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-txt); }
 .aj-ic svg { width: 20px; height: 20px; }
@@ -443,7 +444,7 @@ details.set-group[open] > summary::after { transform: rotate(-90deg); }
 .sugs button:first-child { border-top: 0; }
 .sugs b { display: block; font-size: 14px; }
 .sugs small { display: block; font-size: 12px; color: var(--muted); }
-.swap { justify-self: end; border: 1px solid var(--line); background: var(--surface); color: var(--ink); width: 40px; height: 40px; border-radius: 50%; font-size: 18px; cursor: pointer; margin: -6px 4px -6px 0; }
+.plan-input .swap { font-size: 20px; }
 .card.plan .plan-top { display: flex; align-items: center; gap: 6px; padding: 14px 14px 6px; }
 .plan-arrow { color: var(--muted); font-size: 20px; }
 .plan-min { margin-left: auto; font: 700 24px/1 var(--font-board); }
@@ -2009,3 +2010,31 @@ details.fav-noche[open] > summary::after { transform: rotate(-135deg) translateY
 .saludo-fiesta[data-borde="fleco"], .saludo-fiesta[data-borde="volante"] { border-radius: 14px 14px 0 0; margin-bottom: 12px; }
 .saludo-fiesta[data-borde="fleco"]::after, .saludo-fiesta[data-borde="volante"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -15px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 16'%3E%3Cpath d='M0 0H30V3Q15 14 0 3Z' fill='%234a2370'/%3E%3Cpath d='M0 3Q15 14 30 3' stroke='%23e9c46a' stroke-width='1.5' fill='none'/%3E%3Cpath d='M1.5 4v7M4.5 5.8v7M7.5 7.1v7M10.5 8v7M13.5 8.4v7M16.5 8.4v7M19.5 8v7M22.5 7.1v7M25.5 5.8v7M28.5 4v7' stroke='%23e9c46a'/%3E%3C/svg%3E") 0 0 / 30px 16px repeat-x; pointer-events: none; }
 .saludo-fiesta[data-borde="volante"]::after { bottom: -13px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 0H24V6Q18 14 12 6Q6 14 0 6Z' fill='%23d92b3a'/%3E%3Ccircle cx='6' cy='4' r='1.5' fill='%23fff'/%3E%3Ccircle cx='18' cy='4' r='1.5' fill='%23fff'/%3E%3Cpath d='M0 6Q6 14 12 6Q18 14 24 6' stroke='%23fff' stroke-width='1.3' fill='none'/%3E%3C/svg%3E") 0 0 / 24px 14px repeat-x; }
+
+/* ================= 2.8.0: autobuses más pequeños de lejos, y botones de dos en dos ================= */
+.busmk { transition: width .2s, height .2s; }
+.mapa-lejos .busmk { width: 46px; height: 32px; }
+.mapa-lejos .busmk .busmk-img { width: 46px; height: 13px; }
+.mapa-lejos .busmk .busmk-l { height: 15px; min-width: 22px; font-size: 11px; border-radius: 5px; }
+.mapa-lejos .busmk:is(.veh-coche, .veh-carroza) { width: 46px; height: 42px; }
+.mapa-lejos .busmk:is(.veh-coche, .veh-carroza) .busmk-img { width: 46px; height: 25px; }
+.mapa-lejos .busmk.veh-paso { width: 32px; height: 50px; }
+.mapa-lejos .busmk.veh-paso .busmk-img { width: 32px; height: 34px; }
+.mapa-lejos .busmk.veh-butano .busmk-img { width: 48px; height: 14px; }
+.seg.dos { display: grid; grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+#pl-res { scroll-margin-top: 14px; }
+:root:not([data-tematica="normal"]) #pl-res { scroll-margin-top: 36px; }   /* que la guirnalda no tape el título */
+/* Letra grande o móvil muy estrecho: los minutos pasan debajo del destino (si no, el destino se quedaba en dos letras) */
+@media (max-width: 430px) {
+  .a-letra .arr { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .a-letra .arr-times { grid-column: 2; }
+  .a-letra .arr-times .bell { margin-left: auto; }
+  .a-letra .arr-bar { margin-top: 0; }
+  .a-letra .medios-g { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 340px) {
+  .arr { grid-template-columns: auto minmax(0, 1fr); row-gap: 6px; }
+  .arr-times { grid-column: 2; }
+  .arr-times .bell { margin-left: auto; }
+  .arr-bar { margin-top: 0; }
+}

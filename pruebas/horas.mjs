@@ -22,7 +22,7 @@ ev(`globalThis.BUHO = { horario: { vie: [['00:30', '05:30'], null], sab: [['00:3
 assert.equal(ev(`horasHoy(BUHO, 1, new Date(2026, 10, 23, 12)).noHoy`), true);
 assert.equal(ev(`horasHoy(BUHO, 1, new Date(2026, 10, 21, 1)).ini`), '00:30', 'madrugada del sábado: el del viernes');
 // Pantalla de la línea con los datos reales (sin «horario» todavía): sigue funcionando
-await a.ir('#linea-29', 1500); assert.match(a.$('#l-horario').textContent, /paradas/);
+await a.ir('#linea-29', 1500); assert.match(a.$('#l-horario').textContent, /[Pp]rimer bus|circula/); assert.match(a.$('#l-npar').textContent, /paradas/);
 // Cómo se dice el último: toda la noche (la 29 en fin de semana), de madrugada, o normal
 const ult = (ini, fin) => ev(`textoUltimo({ ini: '${ini}', fin: '${fin}' }).txt`);
 assert.equal(ult('05:18', '05:00'), 'circula toda la noche');

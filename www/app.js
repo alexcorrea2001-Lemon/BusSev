@@ -21,7 +21,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('bussev.' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
 };
 const DEFAULTS = {
-  theme: 'dark', color: 'rojo', refresh: 30, liveLines: true, mapStyle: 'oscuro',
+  theme: 'dark', color: 'rojo', refresh: 30, liveLines: true, mapStyle: 'tema',
   tematicaAuto: true, felicitaciones: true, datosInternet: true, tematica: 'normal', cieloSevilla: false, favsCerca: false, consejos: true, ahorroBateria: 'auto', ahorroDatos: 'auto',
   voz: false, vozAuto: false, letraGrande: false, escalaTexto: 1.22, altoContraste: false, menosAnimaciones: false, vibrar: true, botonesGrandes: false,
   modoSencillo: false,
@@ -34,7 +34,13 @@ try {
   for (const k of Object.keys(localStorage)) if (k.startsWith('bussev.pasaporte')) localStorage.removeItem(k);
   delete settings.contarViajes; delete settings.contarConAviso;
 } catch { /* sin almacenamiento */ }
-if (!['oscuro', 'claro', 'tema', 'satelite'].includes(settings.mapStyle)) settings.mapStyle = 'oscuro';
+if (!['oscuro', 'claro', 'tema', 'satelite'].includes(settings.mapStyle)) settings.mapStyle = 'tema';
+/* 2.8.0: el mapa sigue al tema (claro con el tema claro). Antes venía «Oscuro» de fábrica, así que se cambia una vez;
+   si después eliges «Oscuro» a mano, se respeta. */
+if (!store.get('mapaTema', false)) {
+  store.set('mapaTema', true);
+  if (settings.mapStyle === 'oscuro') { settings.mapStyle = 'tema'; if (store.get('settings', null)) store.set('settings', settings); }
+}
 if (settings.fondo === 'niebla') settings.fondo = 'azulejo';
 if (settings.fondo === 'cafe') settings.fondo = 'pizarra';   // el fondo «Café» ya no está: pasa al oscuro neutro
 if (settings.color === 'azulejo') settings.color = 'azul';
@@ -1681,13 +1687,21 @@ function iconoSitioSVG(v, cls = 'ico-sitio') {
   if (!k) return '';
   return `<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONOS_SITIO[k][1]}</svg></span>`;
 }
+/* ¿La dirección repite el nombre de la parada? («Av. San Fco. Javier» y «Avenida San Francisco Javier 20»). Entonces en
+   Favoritas no se enseña: no dice nada nuevo y quita sitio a los autobuses. En la pantalla de la parada sí sale. */
+const _ABREV = { av: 'avenida', avd: 'avenida', avda: 'avenida', cl: 'calle', pza: 'plaza', plz: 'plaza', pl: 'plaza', gta: 'glorieta', ctra: 'carretera', crta: 'carretera', ps: 'paseo', pso: 'paseo', fco: 'francisco', sta: 'santa', sto: 'santo', dr: 'doctor', ntra: 'nuestra', sra: 'senora', hnos: 'hermanos' };
+function calleRepetida(nombre, dir) {
+  const pal = (x) => norm(x || '').split(/[^a-z0-9ñ]+/).filter(Boolean).map((w) => _ABREV[w] || w).filter((w) => !/^(\d+|de|del|la|las|los|el|y|sn|calle|avenida|plaza|paseo|glorieta|carretera|ronda|camino)$/.test(w));
+  const d = pal(dir), n = new Set(pal(nombre));
+  return d.length > 0 && d.every((w) => n.has(w));
+}
 function stopCardHTML(p, { tiempos, status, distancia, limit = 4, fav = null, orden = 0 }) {
   const ocultar = !!fav?.ocultarDir;
   if (fav && distancia == null && settings.favsAndar !== false && window.cercaniaFavs?.pos) {
     const d = window.cercaniaFavs.dist(fav);
     if (d <= 60) distancia = 0; else if (d < 1500) distancia = d;   // más lejos no interesa andando
   }
-  const sub = [distancia === 0 ? '📍 Estás aquí' : '',distancia ? `🚶 ${Math.max(1, Math.round(distancia * 1.25 / 75))} min (${fmtDist(distancia)})` : '', ocultar ? '' : (p.direccion_completa || p.calle || '')].filter(Boolean).join(' · ');
+  const sub = [distancia === 0 ? '📍 Estás aquí' : '',distancia ? `🚶 ${Math.max(1, Math.round(distancia * 1.25 / 75))} min (${fmtDist(distancia)})` : '', ocultar || (fav && calleRepetida(p.nombre, p.direccion_completa || p.calle)) ? '' : (p.direccion_completa || p.calle || '')].filter(Boolean).join(' · ');
   const color = fav?.color ? safeColor(fav.color) : null;
   const filtered = fav?.lineas?.length ? filtrarLineas(tiempos, fav) : tiempos;
   const estilo = fav ? (ESTILOS_FAV.some(([k]) => k === fav.estilo) ? fav.estilo : 'clasico') : '';
@@ -2103,6 +2117,9 @@ function createMap(el, center, zoom) {
   lienzo.addEventListener('webglcontextrestored', () => { perdido = false; try { m.resize(); m.triggerRepaint(); } catch { /* */ } }, false);
   bm.perdido = () => { if (perdido) return true; try { return !!m.painter?.context?.gl?.isContextLost?.(); } catch { return false; } };
   bm.rehacer = () => { setTimeout(() => { if (bm.perdido()) window.dispatchEvent(new CustomEvent('bussev-mapa-perdido', { detail: bm })); }, 1200); };
+  // De lejos (una línea entera en pantalla) los autobuses se dibujan más pequeños para que no se tapen
+  const lejos = () => el.classList.toggle('mapa-lejos', m.getZoom() < 13);
+  m.on('zoom', lejos); lejos();
   liveMaps.add(bm);
   return bm;
 }
@@ -2664,7 +2681,7 @@ function lineController(bm, markers, { onStatus, onBuses } = {}) {
     bm.source('bs-route-stops', fc(stops.map((p, i) => pointF(shape.pts[shape.idx[i]] || [p.latitud, p.longitud], { color: lc, codigo: p.codigo }))));
     bm.source('bs-paths', fc([]));
     markers.clear();
-    bm.fit(shape.pts, { padding: { top: 120, bottom: 40, left: 30, right: 30 } });
+    bm.fit(shape.pts, { padding: { top: 120, bottom: 40, left: 30, right: 66 } });
     cur = { l, sentido, stops };
     // Tramo de desvío en recta: cuando llegue por calle se vuelve a dibujar
     shape.pendiente?.then((ok) => { if (ok && cur && cur.l.numero === l.numero && cur.sentido === sentido && cur.stops === stops) show(l, sentido, vivo); });
@@ -3453,7 +3470,7 @@ views.linea = (el, numero) => {
         <div><div class="map-wrap"><div class="map-box" id="l-map"></div>
           <button class="map-buses-btn" type="button" id="l-buses" aria-pressed="${settings.liveLines}" aria-label="${settings.liveLines ? 'Ocultar los autobuses en directo' : 'Ver los autobuses en directo'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="M4 11h16M8 21v-3M16 21v-3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="8" cy="14.5" r="1.1" fill="currentColor"/><circle cx="16" cy="14.5" r="1.1" fill="currentColor"/><path class="tachon" d="M3 3l18 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><a id="l-desvio" class="map-desvio" href="#avisos" hidden>⚠️ Posible desvío · ver aviso</a></div><p class="live-note" id="l-live"></p></div>
         <a class="btn ghost block" href="#mapa" id="l-open-map">${ICON.route}Ver en el mapa grande</a>
-        <p class="live-note" style="margin:0"><img class="lg-busimg" src="${busImg()}" alt="" style="height:16px;vertical-align:-3px"> = parada a la que se acerca un autobús (y los minutos que le faltan) · Nº = número de la parada (el del poste)</p>
+        <p class="live-note" style="margin:0"><b id="l-npar"></b> <img class="lg-busimg" src="${busImg()}" alt="" style="height:16px;vertical-align:-3px"> = parada a la que se acerca un autobús (y los minutos que le faltan) · Nº = número de la parada (el del poste)</p>
         <div id="l-cambios"></div>
         <ol class="timeline" id="l-stops" style="--lc:${lc}"></ol>
       </div>`;
@@ -3514,8 +3531,9 @@ views.linea = (el, numero) => {
         const stops = ruta[sentido] || [];
         const h = horasHoy(l, sentido);
         const nt = nombreTipo(h.tipo), pre = nt ? `${nt}: ` : '';
-        $('#l-horario', el).textContent = h.ini && h.fin ? `${pre}primer bus ${h.ini} · ${textoUltimo(h).txt} · ${stops.length} paradas`.replace(/^p/, 'P')
-          : h.noHoy ? `${nt || 'Hoy'}: no circula · ${stops.length} paradas` : `${stops.length} paradas`;
+        $('#l-horario', el).textContent = h.ini && h.fin ? `${pre}primer bus ${h.ini} · ${textoUltimo(h).txt}`.replace(/^p/, 'P')
+          : h.noHoy ? `${nt || 'Hoy'}: no circula` : '';
+        $('#l-npar', el).textContent = `${stops.length} paradas.`;
       };
       const draw = () => {
         pintarHorarioLinea();
@@ -4125,7 +4143,7 @@ views.ajustes = (el, cat) => {
         <p>Ojo: al cambiarlo, Android quita BusSev de la pantalla de inicio y hay que volver a ponerlo (la app sigue en el cajón de aplicaciones). Es cosa de Android y no se puede evitar.</p></div>` : ''}`,
       favoritas: () => `<div class="set-group"><h3>Favoritas</h3>${sw('consejos', settings.consejos !== false, 'Consejos', 'De vez en cuando (como mucho uno al día) una tarjetita en Favoritas con algo que la app hace y quizá no sabes.')}${sw('favsAndar', settings.favsAndar !== false, 'Lo que tardas andando', 'En cada favorita, los minutos andando hasta ella (o «Estás aquí»). Usa la última ubicación del móvil, sin preguntar, y no sale de tu móvil.')}${sw('favsCerca', settings.favsCerca === true, 'La más cercana, arriba', 'Tus favoritas se ordenan solas según dónde estés: en casa sale primero «Casa» y en el trabajo, «Trabajo». Si una está en un grupo, sube el grupo entero. Usa la última ubicación del móvil, sin preguntar; si no la hay, se queda tu orden.')}</div>`,
       mapa: () => mapaAjustesHTML(),
-      avisos: () => `<div class="set-group"><h3>Actualizar los tiempos</h3>${segBtns('refresh', [[30, 'Cada 30 s'], [60, 'Cada minuto'], [0, 'Al pulsar ⟳'], ['otro', ![30, 60, 0].includes(settings.refresh) ? `${settings.refresh} s` : 'Otro']], [30, 60, 0].includes(settings.refresh) && !ajAbiertos.has('refresh-otro') ? settings.refresh : 'otro')}
+      avisos: () => `<div class="set-group"><h3>Actualizar los tiempos</h3>${segBtns('refresh', [[30, 'Cada 30 s'], [60, 'Cada minuto'], [0, 'Al pulsar ⟳'], ['otro', ![30, 60, 0].includes(settings.refresh) ? `${settings.refresh} s` : 'Otro']], [30, 60, 0].includes(settings.refresh) && !ajAbiertos.has('refresh-otro') ? settings.refresh : 'otro').replace('class="seg"', 'class="seg dos"')}
         ${![30, 60, 0].includes(settings.refresh) || ajAbiertos.has('refresh-otro') ? `<div class="field" style="display:flex;align-items:center;gap:8px;margin-top:10px"><span>Cada</span><input id="s-refresh-n" class="mini-input" style="width:5em" type="number" inputmode="numeric" min="${REFRESH_MIN}" max="${REFRESH_MAX}" step="1" value="${settings.refresh || 30}" aria-label="Segundos entre cada actualización"><span>segundos</span><button class="btn ghost" type="button" id="s-refresh-ok">Guardar</button></div>
         <p class="small muted">De ${REFRESH_MIN} s a ${REFRESH_MAX / 60} min. Por debajo de 30 s TUSSAM puede limitar las consultas y la batería y los datos se gastan antes.</p>` : ''}
         <p>Cuanto menos a menudo, menos batería y datos. Con la app en segundo plano nunca se actualiza, y si la dejas abierta sin tocarla va más despacio (cada 2 min, y pasado un cuarto de hora cada 5): en cuanto la tocas, se actualiza al momento.</p></div>

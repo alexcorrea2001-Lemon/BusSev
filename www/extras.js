@@ -493,7 +493,7 @@ views.viaje = (el) => {
   const pintar = () => {
     const b = bajada.actual();
     if (!b?.paradas?.length) {
-      setHTML(el, backHead('<div class="grow"><h2>Viaje en curso</h2></div>') + emptyHTML(ICON.route, 'No vas en ningún autobús', 'Toca un autobús en una parada y elige «Me subo a este: avísame al bajar».'));
+      setHTML(el, backHead('<div class="grow"><h2>Viaje en curso</h2></div>') + emptyHTML(ICON.route, 'No vas en ningún autobús', 'Toca un autobús en una parada y elige «Me subo a este: avísame al bajar».', '<div class="btn-row" style="justify-content:center"><a class="btn" href="#favoritas">Ver mis paradas</a></div>'));
       $('.back-btn', el).onclick = goBack;
       return;
     }
@@ -864,15 +864,14 @@ views.ruta = (el) => {
   function fechaDeMinuto(ref, m) { const b = new Date(ref.getTime() - 4 * 3600000); b.setHours(0, 0, 0, 0); return new Date(b.getTime() + m * 60000); }
   function campo(id, label, val, ph) {
     return `<div class="field plan-field"><label for="${id}">${label}</label>
-      <div class="plan-input"><input id="${id}" autocomplete="off" placeholder="${ph}" value="${esc(val?.nombre || '')}">${id === 'pl-o' ? `<button class="btn ghost" type="button" id="pl-yo" title="Usar mi ubicación">${ICON.pin}</button>` : ''}</div>
+      <div class="plan-input"><input id="${id}" autocomplete="off" placeholder="${ph}" value="${esc(val?.nombre || '')}">${id === 'pl-o' ? `<button class="btn ghost" type="button" id="pl-yo" title="Usar mi ubicación" aria-label="Usar mi ubicación">${ICON.pin}</button>` : '<button class="btn ghost swap" type="button" id="pl-swap" aria-label="Intercambiar origen y destino">⇅</button>'}</div>
       <div class="sugs" id="${id}-s" hidden></div></div>`;
   }
   function render() {
     el.innerHTML = `<div class="stack">
       ${backHead('<div class="grow"><h2>Cómo llegar</h2><p>En autobús, metro, Cercanías o Sevici.</p></div>')}
       <div class="set-group">${campo('pl-o', 'Desde', st.origen, 'Mi ubicación, parada o calle')}
-        <button class="swap" type="button" id="pl-swap" aria-label="Intercambiar origen y destino">⇅</button>
-        ${campo('pl-d', 'Hasta', st.destino, 'Parada, calle, sitio o número de parada')}
+        ${campo('pl-d', 'Hasta', st.destino, 'Parada, calle o sitio')}
         <div class="medios" role="group" aria-label="Qué quieres usar">
           <div class="medios-t">Combinar con</div>
           <div class="medios-g">${MEDIOS.map(([k, nom, sub, svg]) => `<button type="button" class="medio m-${k}" ${k === 'bus' ? 'disabled aria-pressed="true"' : `data-medio="${k}" aria-pressed="${settings[k] === true}"`}>
@@ -883,7 +882,7 @@ views.ruta = (el) => {
         <button class="btn" type="button" id="pl-go">Buscar cómo ir</button></div>
       <div id="pl-res"></div></div>`;
     $('.back-btn', el).onclick = goBack;
-    $('#pl-go', el).onclick = buscar;
+    $('#pl-go', el).onclick = buscarYBajar;
     el.querySelectorAll('[data-medio]').forEach((b) => { b.onclick = () => {
       const k = b.dataset.medio; settings[k] = settings[k] !== true; saveSettings(); vibrar(10);
       b.setAttribute('aria-pressed', settings[k] === true);
@@ -949,6 +948,13 @@ views.ruta = (el) => {
         fotonT = setTimeout(() => buscarLugares(inp.value).then((l) => { if (n === fotonN && !box.hidden) pintarSugs(q, l); }).catch(() => { if (n === fotonN) pintarSugs(q, []); }), 350);
       };
     }
+  }
+  /* Al buscar, la pantalla baja sola a los resultados (si no, quedaban casi escondidos debajo del formulario) */
+  async function buscarYBajar() {
+    document.activeElement?.blur?.();
+    await buscar();
+    const res = $('#pl-res', el);
+    if (res?.children.length) res.scrollIntoView({ block: 'start', behavior: settings.menosAnimaciones ? 'auto' : 'smooth' });
   }
   async function buscar() {
     const res = $('#pl-res', el);
@@ -1080,7 +1086,7 @@ views.ruta = (el) => {
     }));
   }
   render();
-  if (st.destino && pre?.buscar) setTimeout(() => { if ($('#pl-res', el)) buscar(); }, 0);
+  if (st.destino && pre?.buscar) setTimeout(() => { if ($('#pl-res', el)) buscarYBajar(); }, 0);
   return {};
 };
 

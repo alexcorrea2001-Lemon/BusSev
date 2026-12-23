@@ -62,6 +62,7 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **Qué mostrar**: tarjeta **compacta** (una sola línea con el próximo bus), **ocultar la dirección**,
   **«Llegando» animado**, y elegir **qué líneas** ver en esa parada.
 - **Orden**: grupo y posición en la lista.
+- Si la dirección solo repite el nombre de la parada, en Favoritas no se enseña (en la pantalla de la parada, sí).
 
 <p align="center"><img src="docs/capturas/favoritas.jpg" alt="Pantalla de Favoritas" width="240"> <img src="docs/capturas/personalizar.jpg" alt="Personalizar una parada" width="240"></p>
 
@@ -132,7 +133,8 @@ y te avisa **una parada antes de la tuya**. Con **«Compartir mi viaje»** manda
 ### 🗺️ Mapa
 - Todas las paradas de Sevilla. Toca una línea y verás su **recorrido real por las calles** y
   **los autobuses que van por ella ahora mismo**, moviéndose solos y mirando hacia donde van.
-- **Estilo del mapa**: oscuro, claro, como el tema de la app o **satélite** (fotos aéreas oficiales del IGN con los
+  De lejos se dibujan más pequeños, para que no se tapen.
+- **Estilo del mapa**: como el tema de la app (así viene), oscuro, claro o **satélite** (fotos aéreas oficiales del IGN con los
   nombres de las calles encima).
 - Capas opcionales (apagadas de serie, en *Ajustes → Mapa*): **Metro de Sevilla**, **Cercanías Renfe** con sus
   estaciones y próximos trenes, y **estaciones Sevici** con bicis y huecos libres en directo.
@@ -149,7 +151,7 @@ y te avisa **una parada antes de la tuya**. Con **«Compartir mi viaje»** manda
 <a id="buscador"></a>
 
 ### 🔎 Buscador
-En la barra de arriba, en cualquier pantalla, busca **por número de poste**, **por nombre de la parada o la calle**,
+En la barra de arriba (en Favoritas, Mapa, Líneas, Tarjeta y Cerca) busca **por número de poste**, **por nombre de la parada o la calle**,
 **por línea** o por el **nombre que le diste a tu favorita** («Casa»). Los resultados salen al momento mientras escribes.
 - **Sitios y calles**: la Giralda, un hospital, una dirección con número… Al tocarlo ves las **paradas más cerca**
   (y cuánto andas) y el botón **«Cómo llegar aquí»**.
