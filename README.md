@@ -79,6 +79,7 @@ Guarda las paradas que más usas y ve de un vistazo cuánto le falta a cada auto
 - **Horario en esta parada**: primer y último paso de hoy de cada línea y cada cuánto pasa, según el horario oficial
   (GTFS) y con las paradas que TUSSAM da hoy: si hay un desvío, la parada nueva también tiene su horario (calculado).
 - **Mapa** con la parada, los autobuses que vienen y el camino que les queda (también en pantalla completa).
+  Si un autobús todavía está acabando el otro sentido, ese trozo sale en línea discontinua hasta la cabecera.
 - Avisos de TUSSAM que afectan a la parada y si es **accesible** para silla de ruedas (♿).
 - **Lectura en voz alta** de los tiempos (si la activas, también al abrir la parada).
 

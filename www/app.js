@@ -2130,7 +2130,7 @@ function aplicarCapasMapa(bm) {
   const vis = (id, on) => { try { if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'); } catch { /* */ } };
   vis('bs-stops', settings.mapaParadas !== false);
   vis('bs-stops-hit', settings.mapaParadas !== false);
-  for (const id of ['bs-route-casing', 'bs-route', 'bs-route-stops', 'bs-paths-casing', 'bs-paths']) vis(id, settings.mapaRecorridos !== false);
+  for (const id of ['bs-route-casing', 'bs-route', 'bs-route-stops', 'bs-previo', 'bs-paths-casing', 'bs-paths']) vis(id, settings.mapaRecorridos !== false);
   for (const id of ['bs-metro-casing', 'bs-metro', 'bs-metro-st', 'bs-metro-hit']) vis(id, settings.mapaMetro === true);
   for (const id of ['bs-renfe', 'bs-renfe-st', 'bs-renfe-hit']) vis(id, settings.mapaRenfe === true);
   for (const id of ['bs-sevici', 'bs-sevici-hit']) vis(id, settings.mapaSevici === true);
@@ -2295,6 +2295,8 @@ function addRouteLayers(bm) {
   // Grosor: el normal, o más fino (propiedad «ancho») donde se juntan muchas líneas, para que quepan todas.
   const anchoPaths = ['coalesce', ['get', 'ancho'], 1];
   // Borde oscuro debajo de cada camino: así dos líneas de color parecido (p. ej. dos azules) se separan.
+  // Lo que le queda en el otro sentido hasta la cabecera, al autobús que aún está acabando la vuelta anterior
+  bm.layer({ id: 'bs-previo', type: 'line', source: 'bs-previo', layout: { 'line-cap': 'butt', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-opacity': 0.9, 'line-dasharray': [2, 1.2], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.6, 16, 5] } });
   bm.layer({ id: 'bs-paths-casing', type: 'line', source: 'bs-paths', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': mapIsDark() ? '#0b0c0f' : '#ffffff', 'line-opacity': 0.9, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['+', ['*', anchoPaths, 2.6], 1.8], 16, ['+', ['*', anchoPaths, 5], 2.5]], 'line-offset': offsetPaths } });
   bm.layer({ id: 'bs-paths', type: 'line', source: 'bs-paths', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 12, ['*', anchoPaths, 2.6], 16, ['*', anchoPaths, 5]], 'line-opacity': 0.98, 'line-offset': offsetPaths } });
 }
@@ -2363,7 +2365,9 @@ class MarkerSet {
     // Entre datos de TUSSAM se avanza a su velocidad, pero como mucho 60 s de camino (sin datos nuevos, se para)
     const estimado = settings.menosAnimaciones ? st.base : st.base + st.v * Math.min(60, (Date.now() - st.t0) / 1000);
     // lo calculado no pasa de la parada desde la que se midió, y lo ya dibujado nunca va hacia atrás
-    it.d = Math.max(it.d ?? 0, Math.min(st.parada, estimado));
+    // (ni de la cabecera, si aún está acabando el otro sentido: allí suele esperar)
+    const tope = st.base < (st.shape.inicio || 0) ? st.shape.inicio : st.parada;
+    it.d = Math.max(it.d ?? 0, Math.min(tope, estimado));
     const w = locateOnShape(st.shape, st.k, st.parada - it.d, true);
     if (w.fuera) return;
     if (suave && !settings.menosAnimaciones) { this.deslizar(it, w.pos, it.largo ? 1800 : 900); it.largo = false; } else it.mk.setLngLat(ll(w.pos));
@@ -2464,13 +2468,17 @@ function conVueltaAnterior(numero, s, ruta) {
   let junto = null;
   if (hueco <= 700) {
     const m = ant.cum[ant.cum.length - 1] + hueco, n = ant.pts.length;
-    junto = { pts: [...ant.pts, ...este.pts], cum: [...ant.cum, ...este.cum.map((x) => x + m)], idx: este.idx.map((i) => i + n), porCalle: este.porCalle && ant.porCalle, inicio: m };
+    junto = { pts: [...ant.pts, ...este.pts], cum: [...ant.cum, ...este.cum.map((x) => x + m)], idx: este.idx.map((i) => i + n), porCalle: este.porCalle && ant.porCalle, inicio: m, previos: n };
   }
   este.anterior = { ant, junto };
   return junto;
 }
-/* Autobuses que se encuadran al abrir el mapa: los que ya vienen en tu sentido (si no, el mapa se aleja media ciudad) */
-const paraEncuadrar = (buses) => { const v = buses.filter((b) => !b.previo); return (v.length ? v.slice(0, 4) : buses.slice(0, 1)).map((b) => b.pos); };
+/* Autobuses que se encuadran al abrir el mapa: el primero que llega (si no está lejísimos) y los que ya vienen en tu
+   sentido. Los demás no, para que el mapa no se aleje media ciudad. */
+const paraEncuadrar = (buses) => {
+  const v = buses.filter((b, i) => !b.previo || (i === 0 && b.dist < 4000)).slice(0, 4);
+  return (v.length ? v : buses.slice(0, 1)).map((b) => b.pos);
+};
 async function estimateBuses(codigo, tiempos) {
   await getLineas().catch(() => null);
   const out = []; const seen = new Set();
@@ -2679,7 +2687,7 @@ function lineController(bm, markers, { onStatus, onBuses } = {}) {
     // Los puntos de parada se colocan SOBRE la línea (el punto del trazado más cercano a cada parada), no en
     // la coordenada de la acera, para que se vean pegados al recorrido y no flotando a un lado.
     bm.source('bs-route-stops', fc(stops.map((p, i) => pointF(shape.pts[shape.idx[i]] || [p.latitud, p.longitud], { color: lc, codigo: p.codigo }))));
-    bm.source('bs-paths', fc([]));
+    bm.source('bs-paths', fc([])); bm.source('bs-previo', fc([]));
     markers.clear();
     bm.fit(shape.pts, { padding: { top: 120, bottom: 40, left: 30, right: 66 } });
     cur = { l, sentido, stops };
@@ -2830,7 +2838,18 @@ function tramosConCarril(caminos) {
 /* CARRILES-FIN */
 /* Dibuja los buses que vienen a una parada y su camino */
 function drawApproaching(bm, markers, buses) {
-  const conPath = buses.filter((b) => b.path?.length > 1 && !b.previo);   // de los que aún hacen el otro sentido no se pinta el camino
+  /* Todo autobús va siempre encima de una línea. Al que aún hace el otro sentido se le pinta discontinuo lo que le queda
+     hasta la cabecera (en las puntas suele ir por otra calle) y, desde ahí, el camino normal hasta la parada. */
+  const conPath = [], previos = new Map();
+  for (const b of buses) {
+    if (!(b.path?.length > 1)) continue;
+    const corte = b.previo ? b.path.length - (b.shape.idx[b.k] - b.shape.previos + 1) : 0;   // primer punto ya en tu sentido
+    if (corte <= 0) { conPath.push(b); continue; }
+    const l = String(b.linea ?? b.color), antes = b.path.slice(0, corte + 1), luego = b.path.slice(corte);
+    if (luego.length > 1) conPath.push({ ...b, path: luego });
+    if (!(previos.get(l)?.pts.length >= antes.length)) previos.set(l, { pts: antes, color: safeColor(b.color, '#3d8bfd') });   // uno por línea: el más largo contiene a los demás
+  }
+  bm.source('bs-previo', fc([...previos.values()].map((x) => lineF(x.pts, { color: x.color }))));
   // Cada camino va centrado sobre su calle; solo donde coinciden varias líneas se separan en paralelo.
   const tramos = tramosConCarril(conPath.map((b) => ({ linea: String(b.linea ?? b.color), color: safeColor(b.color, '#3d8bfd'), path: b.path })));
   bm.source('bs-paths', fc(tramos.map((t) => lineF(t.pts, { color: safeColor(conPath[t.i].color, '#3d8bfd'), carril: t.carril, ancho: t.ancho }))));
@@ -3123,7 +3142,7 @@ function closeSheet() {
   mapState.stopTimer?.(); mapState.stopTimer = null;
   mapState.sel = null;
   mapState.markers?.clear();
-  mapState.bm?.source('bs-paths', fc([]));
+  mapState.bm?.source('bs-paths', fc([])); mapState.bm?.source('bs-previo', fc([]));
   if (mapState.pin) { mapState.pin.remove(); mapState.pin = null; }
   $('#map-sheet').hidden = true;
   if (mapState.linea) mapState.line.resume();
@@ -3692,7 +3711,7 @@ views.parada = (el, codigo) => {
       <div id="p-horario"></div>
       <div><div class="map-wrap" id="p-mapwrap"><div class="map-box" id="p-map"></div>
           <button class="map-full-btn" type="button" id="p-full" aria-label="Ver el mapa en pantalla completa">${ICON.expand}</button></div>
-        <div class="map-legend"><span><i class="lg-stop"></i>Esta parada</span><span><img class="lg-busimg" src="${busImg()}" alt="">Autobús que viene</span><span><i class="lg-path"></i>Camino que le queda</span></div>
+        <div class="map-legend"><span><i class="lg-stop"></i>Esta parada</span><span><img class="lg-busimg" src="${busImg()}" alt="">Autobús que viene</span><span><i class="lg-path"></i>Camino que le queda</span><span id="p-lg-previo" hidden><i class="lg-path previo"></i>Aún acaba el otro sentido</span></div>
         <p class="small muted" id="p-map-note" style="margin:6px 2px 0"></p></div>
     </div>`;
     $('.back-btn', el).onclick = goBack;
@@ -3790,6 +3809,7 @@ views.parada = (el, codigo) => {
         await bm.ready;
         drawApproaching(bm, markers, buses);
         if (first && buses.length) { first = false; bm.fit([[info.latitud, info.longitud], ...paraEncuadrar(buses)], { padding: 50 }); }
+        $('#p-lg-previo', el).hidden = !buses.some((b) => b.previo);
         $('#p-map-note', el).textContent = buses.length
           ? 'Cada autobús aparece donde está ahora, calculado con la distancia que da TUSSAM. Toca uno para ver cuánto le falta.'
           : 'Cuando haya autobuses en camino, verás aquí por dónde vienen.';
