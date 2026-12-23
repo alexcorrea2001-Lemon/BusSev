@@ -542,7 +542,7 @@ function textoParaVoz(nombre, tiempos) {
   return `${nombre}. ` + g.slice(0, 6).map((x) => {
     const m = x.buses[0].tiempo_minutos;
     const n = x.buses[1]?.tiempo_minutos;
-    return `Línea ${String(x.linea).replace(/^0/, '')}, hacia ${x.destino}: ${m <= 0 ? 'llegando' : m === 1 ? 'un minuto' : m + ' minutos'}${n != null ? `; el siguiente, en ${n} minutos` : ''}.`;
+    return `Línea ${String(x.linea).replace(/^0/, '')}, hacia ${x.destino}: ${m <= 0 ? 'llegando' : m === 1 ? 'un minuto' : x.buses[0].mas30 ? 'más de 30 minutos' : m + ' minutos'}${n != null ? `; el siguiente, en ${x.buses[1].mas30 ? 'más de 30' : n} minutos` : ''}.`;
   }).join(' ');
 }
 async function hablar(texto) {
@@ -1073,7 +1073,7 @@ views.ruta = (el) => {
       api(`/paradas/${encodeURIComponent(t.desde)}/tiempos`, { prioridad: 'baja' }).then((d) => {
         const b = (d.tiempos || []).filter((x) => lineaFor(x.linea)?.numero === num).sort((a, c) => a.tiempo_minutos - c.tiempo_minutos)[0];
         const span = res.querySelector(`[data-next="${n}-${ti}"]`);
-        if (span) span.textContent = b ? (b.tiempo_minutos <= 0 ? 'llegando' : `próximo en ${b.tiempo_minutos} min`) : 'sin autobuses ahora';
+        if (span) span.textContent = b ? (b.tiempo_minutos <= 0 ? 'llegando' : `próximo en ${minTxt(b)} min`) : 'sin autobuses ahora';
         // Con el tiempo real ya no hace falta el del horario en la primera parada
         if (b && ti === 0) res.querySelector(`[data-prog="${n}-0"]`)?.remove();
       }).catch(() => { const span = res.querySelector(`[data-next="${n}-${ti}"]`); if (span) span.textContent = ''; });

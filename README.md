@@ -431,7 +431,8 @@ Los datos nuevos se guardan, además, como **JSON** en la carpeta `datos/` del r
 los genera a partir de `www/`; `datos/manifest.json` dice de cuándo son y lleva la huella de cada archivo). La app
 (`www/ota.js`) mira ese manifiesto al abrirla y al volver a ella (como mucho cada 6 horas), baja lo que haya
 cambiado, comprueba la huella y que los datos tengan sentido, y los guarda en el móvil. Se usan la próxima vez que se
-abre la app (si está en Favoritas, se reinicia sola una vez para usarlos). Detalles:
+abre la app (si la dejas en Favoritas y sales de ella, se reinicia sola mientras no la ves, para tenerlos ya puestos
+al volver). Detalles:
 - Son datos, no código: la app no ejecuta nada de lo que baja.
 - Si algo falla (sin internet, archivo roto o recortado, sin espacio), se sigue con los datos que lleva la app.
 - Solo se usan si son más nuevos que los de la APK instalada (`datos` en `www/version.js`) y el formato coincide

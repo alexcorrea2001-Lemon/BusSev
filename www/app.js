@@ -1468,7 +1468,7 @@ setTimeout(() => { actualizador.limpiar(); novedades.alArrancar().catch(() => nu
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => actualizaciones.revisarSola(), 1500); });
 
 /* Datos por internet (www/ota.js): horarios, paradas y recorridos nuevos se bajan solos; se usan al abrir la app.
-   Si la app está en Favoritas (sin nada a medias) y hay datos nuevos descargados, se reinicia sola una vez para usarlos. */
+   Si sales de la app estando en Favoritas y hay datos nuevos descargados, se reinicia sola (sin que se vea) para usarlos. */
 const datosNet = {
   fecha: (iso) => new Date(iso).toLocaleDateString('es-ES'),
   async mirar(forzar = false) {
@@ -1477,14 +1477,17 @@ const datosNet = {
     this.aplicarSiToca();
     return r;
   },
+  /* La recarga se veía como un parpadeo negro a los pocos segundos de abrir (casi a diario: Cercanías publica datos
+     nuevos cada día). Ahora solo se hace cuando la app deja de verse; si no, los datos se usan la próxima vez que abras. */
   aplicarSiToca() {
     const o = window.BUSSEV_OTA;
-    if (!o?.pendiente() || settings.datosInternet === false) return;
-    if (!/^#?\/?(favoritas)?$/.test(location.hash)) return;
+    if (document.visibilityState !== 'hidden' || !o?.pendiente() || settings.datosInternet === false) return;
+    if (!/^#?\/?(favoritas)?$/.test(location.hash) || document.querySelector('.modal-bg')) return;
     try { if (sessionStorage.getItem('bussev.ota.recargado')) return; sessionStorage.setItem('bussev.ota.recargado', '1'); } catch { return; }
     location.reload();
   },
 };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') setTimeout(() => datosNet.aplicarSiToca(), 1500); });
 setTimeout(() => datosNet.mirar(), 9000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(() => datosNet.mirar(), 3000); });
 
@@ -1521,7 +1524,8 @@ function groupArrivals(tiempos) {
   for (const x of out) x.buses.sort((a, b) => a.tiempo_minutos - b.tiempo_minutos);
   return out.sort((a, b) => a.buses[0].tiempo_minutos - b.buses[0].tiempo_minutos);
 }
-const minutesHTML = (m, acaba = false) => (acaba ? '<span class="t-now">Acaba de llegar</span>' : m <= 0 ? '<span class="t-now">Llegando</span>' : `<span class="t-main">${m}<small>min</small></span>`);
+const minTxt = (b) => (b.mas30 ? '+30' : b.tiempo_minutos);   // TUSSAM no afina más allá de media hora: solo dice «más de 30»
+const minutesHTML = (m, acaba = false, mas30 = false) => (mas30 ? '<span class="t-main">+30<small>min</small></span>' : acaba ? '<span class="t-now">Acaba de llegar</span>' : m <= 0 ? '<span class="t-now">Llegando</span>' : `<span class="t-main">${m}<small>min</small></span>`);
 const ARR_IC = {
   campana: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   sensor: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.5 8.5v7M19.5 8.5v7"/></svg>',
@@ -1551,12 +1555,12 @@ function vacioHTML({ status = 'ok', codigo = null, elegidas = [], otros = [], de
   if (otrosG.length) {
     const sub = mias[0] ? `La ${esc(et(mias[0].linea))} sale a las ${hhmmDe(mias[0].m)} según el horario` : 'Ahora mismo no hay ninguna en camino';
     if (!detalle) {
-      const vienen = otrosG.slice(0, 3).map((g) => `la ${esc(g.linea)} (${g.buses[0].tiempo_minutos <= 0 ? 'llegando' : `${g.buses[0].tiempo_minutos} min`})`);
+      const vienen = otrosG.slice(0, 3).map((g) => `la ${esc(g.linea)} (${g.buses[0].tiempo_minutos <= 0 ? 'llegando' : `${minTxt(g.buses[0])} min`})`);
       const txt = vienen.length > 1 ? `${vienen.slice(0, -1).join(', ')} y ${vienen[vienen.length - 1]}` : vienen[0];
       return fila('reloj', 'No viene ninguna de tus líneas', `Sí ${otrosG.length > 1 ? 'vienen' : 'viene'} ${txt}`);
     }
     return fila('reloj', 'No viene ninguna de las líneas elegidas', sub, lista('Sí vienen ahora', otrosG.slice(0, 6).map((g) =>
-      `<li>${badge(g.linea, g.color)}<span>${haciaHTML(g.destino)}</span><b>${g.buses[0].tiempo_minutos <= 0 ? 'Llegando' : `${g.buses[0].tiempo_minutos} min`}</b></li>`)));
+      `<li>${badge(g.linea, g.color)}<span>${haciaHTML(g.destino)}</span><b>${g.buses[0].tiempo_minutos <= 0 ? 'Llegando' : `${minTxt(g.buses[0])} min`}</b></li>`)));
   }
   if (prog?.manana && mias.length) {
     const primero = hhmmDe(mias[0].m);
@@ -1605,7 +1609,7 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     //    parado en cabecera; no mostramos la distancia para que no parezca un error ("a 10 m · 6 min").
     const distIncoherente = first.distancia_metros != null && first.distancia_metros < 50 && first.tiempo_minutos >= 3;
     const sub = (!first.distancia_metros || distIncoherente) ? '' : `a ${fmtDist(first.distancia_metros)}`;
-    const label = `Línea ${g.linea} hacia ${g.destino}: ${first.acaba ? 'acaba de llegar' : first.tiempo_minutos <= 0 ? 'llegando' : first.tiempo_minutos + ' minutos'}${next ? `, el siguiente en ${next.tiempo_minutos} minutos` : ''}`;
+    const label = `Línea ${g.linea} hacia ${g.destino}: ${first.acaba ? 'acaba de llegar' : first.tiempo_minutos <= 0 ? 'llegando' : first.mas30 ? 'más de 30 minutos' : first.tiempo_minutos + ' minutos'}${next ? `, el siguiente en ${next.mas30 ? 'más de 30' : next.tiempo_minutos} minutos` : ''}`;
     const av = codigo && !first.acaba ? ` data-av="${esc(JSON.stringify([codigo, g.linea, g.destino, first.tiempo_minutos, safeColor(g.color, '#555555')]))}" role="button" tabindex="0"` : '';
     const conAviso = codigo && window.avisos?.find?.(codigo, g.linea, g.destino);
     const conSensor = codigo && window.sensorBus?.es?.(codigo, g.linea, g.destino);
@@ -1618,7 +1622,7 @@ function boardHTML(tiempos, status, { limit = 99, codigo = null, fav = false, ot
     return `<li class="arr${codigo ? ' tappable' : ''}" aria-label="${esc(label)}${codigo ? '. Toca para crear un aviso de llegada' : ''}"${av}>
       ${badge(g.linea, g.color)}
       <div class="arr-dest"><b>${esc(limpiaDestino(g.destino) || 'Sin destino')}</b>${sub ? `<span>${sub}</span>` : ''}</div>
-      <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos, first.acaba)}${next ? `<span class="t-next">${next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
+      <div class="arr-times" aria-hidden="true">${minutesHTML(first.tiempo_minutos, first.acaba, first.mas30)}${next ? `<span class="t-next">${next.mas30 ? '+30' : next.tiempo_minutos}′</span>` : ''}${vib}${bell}</div>${barra}
     </li>`;
   }).join('');
   const more = groups.length > limit ? `<div class="board-empty">y ${groups.length - limit} más…</div>` : '';
@@ -1694,7 +1698,7 @@ function stopCardHTML(p, { tiempos, status, distancia, limit = 4, fav = null, or
   // Compacta: una sola línea con el nombre y el próximo autobús
   if (fav?.compacta) {
     const g = tiempos === undefined ? null : groupArrivals(filtered)[0];
-    const prox = tiempos === undefined ? '<span class="muted small">…</span>' : g ? `${badge(g.linea, g.color, { sm: true })}${minutesHTML(g.buses[0].tiempo_minutos)}` : '<span class="muted small">Sin buses</span>';
+    const prox = tiempos === undefined ? '<span class="muted small">…</span>' : g ? `${badge(g.linea, g.color, { sm: true })}${minutesHTML(g.buses[0].tiempo_minutos, false, g.buses[0].mas30)}` : '<span class="muted small">Sin buses</span>';
     return `<article class="${clases}" ${color ? estiloFc(color) : ''}>
       <a class="card-head" href="#parada-${esc(p.codigo)}"><span class="stop-num" aria-label="Parada número ${esc(p.codigo)}">${esc(p.codigo)}</span>
         <div class="card-title">${etiqueta || `<h3>${esc(p.nombre)}</h3>`}</div><div class="cmp-prox">${prox}</div></a>${editar}</article>`;
@@ -2401,7 +2405,8 @@ function locateOnShape(shape, k, meters, efectivos = false) {
   let target = cum[end] - (efectivos ? Math.max(0, meters || 0) : distEf(shape, meters));
   if (target < 0) {
     // un poco «antes del inicio»: está en la cabecera saliendo; mucho más: es de otro sentido o de otra vuelta
-    if (-target <= Math.max(400, cum[end] * 0.5)) target = 0;
+    // (si el trazado son rectas, sus metros valen menos: se deja más margen)
+    if (-target <= Math.max(400, cum[end] * (shape.porCalle ? 0.04 : 0.5))) target = 0;
     else return { fuera: true, pos: pts[0], path: pts.slice(0, end + 1), seg: 0 };
   }
   let lo = 0, hi = end;
@@ -2415,10 +2420,40 @@ function locateOnShape(shape, k, meters, efectivos = false) {
   for (let j = 0; j <= k; j++) if (cum[idx[j]] >= target) { seg = j; break; }
   return { pos, path: [pos, ...pts.slice(i + 1, end + 1)], seg };
 }
-function sentidoDe(ruta, codigo, sentido) {
+/* En qué sentido viene un autobús. Casi siempre lo dice la parada; si la parada es de los dos sentidos (cabeceras), se
+   mira el destino que da TUSSAM («Prado San Sebastián») y, si no aclara nada, el sentido en el que cuadran los metros. */
+const _palabras = (x) => norm(x || '').split(/[^a-z0-9ñ]+/).filter((w) => w.length > 3 && !/^(avda|avenida|plaza|calle|parada|sevilla)$/.test(w));
+function sentidoDe(ruta, codigo, sentido, destino = '', metros = null, numero = null) {
   if (sentido && ruta[sentido]) return sentido;
-  return Object.keys(ruta).map(Number).find((k) => ruta[k].some((p) => p.codigo === codigo));
+  const con = Object.keys(ruta).map(Number).filter((k) => ruta[k].some((p) => p.codigo === codigo));
+  if (con.length < 2) return con[0];
+  const d = _palabras(destino), punt = (k) => { const f = _palabras(ruta[k][ruta[k].length - 1]?.nombre); return d.filter((w) => f.includes(w)).length; };
+  const pts = con.map(punt), mejor = Math.max(...pts);
+  if (mejor > 0 && pts.filter((x) => x === mejor).length === 1) return con[pts.indexOf(mejor)];
+  if (metros != null && numero != null) {
+    const hasta = (k) => { const sh = getShape(numero, k, ruta[k]); return sh.cum[sh.idx[ruta[k].findIndex((p) => p.codigo === codigo)]]; };
+    // si no cabe en ninguno, aún viene por la vuelta anterior: es el que llega aquí más tarde
+    return con.find((k) => hasta(k) >= metros) ?? con.reduce((x, k) => (hasta(k) > hasta(x) ? k : x));
+  }
+  return con[0];
 }
+/* El recorrido con el del otro sentido delante: así se sitúa bien un autobús que todavía está haciendo la vuelta anterior
+   (antes salía parado en la cabecera, o no salía). Las paradas siguen teniendo el mismo número. null si no enlazan. */
+function conVueltaAnterior(numero, s, ruta) {
+  const este = getShape(numero, s, ruta[s]), otros = Object.keys(ruta).map(Number).filter((k) => k !== s && ruta[k]?.length > 1);
+  const ant = otros.length ? getShape(numero, otros[0], ruta[otros[0]]) : este;   // circular de un solo sentido: la vuelta de antes
+  if (este.anterior?.ant === ant) return este.anterior.junto;
+  const hueco = haversine(ant.pts[ant.pts.length - 1], este.pts[0]);
+  let junto = null;
+  if (hueco <= 700) {
+    const m = ant.cum[ant.cum.length - 1] + hueco, n = ant.pts.length;
+    junto = { pts: [...ant.pts, ...este.pts], cum: [...ant.cum, ...este.cum.map((x) => x + m)], idx: este.idx.map((i) => i + n), porCalle: este.porCalle && ant.porCalle, inicio: m };
+  }
+  este.anterior = { ant, junto };
+  return junto;
+}
+/* Autobuses que se encuadran al abrir el mapa: los que ya vienen en tu sentido (si no, el mapa se aleja media ciudad) */
+const paraEncuadrar = (buses) => { const v = buses.filter((b) => !b.previo); return (v.length ? v.slice(0, 4) : buses.slice(0, 1)).map((b) => b.pos); };
 async function estimateBuses(codigo, tiempos) {
   await getLineas().catch(() => null);
   const out = []; const seen = new Set();
@@ -2430,15 +2465,20 @@ async function estimateBuses(codigo, tiempos) {
     if (!linea) continue;
     const ruta = await getRuta(linea.numero).catch(() => null);
     if (!ruta) continue;
-    const s = sentidoDe(ruta, codigo, t.sentido);
+    const s = sentidoDe(ruta, codigo, t.sentido, t.destino, t.distancia_metros, linea.numero);
     const stops = ruta[s];
     const k = stops ? stops.findIndex((p) => p.codigo === codigo) : -1;
     if (k < 0) continue;
-    const shape = getShape(linea.numero, s, stops);
-    const w = locateOnShape(shape, k, t.distancia_metros);
+    let shape = getShape(linea.numero, s, stops), w = locateOnShape(shape, k, t.distancia_metros), previo = false;
+    // Le faltan más metros de los que hay desde la cabecera: aún viene por el otro sentido
+    const hastaAqui = shape.cum[shape.idx[k]];
+    if (distEf(shape, t.distancia_metros) - hastaAqui > Math.max(120, hastaAqui * 0.04)) {
+      const junto = conVueltaAnterior(linea.numero, s, ruta), w2 = junto && locateOnShape(junto, k, t.distancia_metros);
+      if (w2 && !w2.fuera) { shape = junto; w = w2; previo = true; }
+    }
     if (w.fuera) continue;
     seen.add(key);
-    out.push({ linea: t.linea, color: t.color || linea.color, destino: t.destino, min: t.tiempo_minutos, dist: t.distancia_metros, vehiculo: t.vehiculo, acaba: !!t.acaba, shape, k, ...w });
+    out.push({ linea: t.linea, color: t.color || linea.color, destino: t.destino, min: t.tiempo_minutos, dist: t.distancia_metros, vehiculo: t.vehiculo, acaba: !!t.acaba, mas30: !!t.mas30, previo, shape, k, ...w });
     if (out.length >= 8) break;
   }
   return out;
@@ -2453,7 +2493,8 @@ const porParadaTussam = 2;  // cuántos autobuses por línea da TUSSAM en cada p
 async function liveBusesLine(linea, sentido, stops, alAvanzar, cancelado = () => false) {
   if (!stops?.length) return { buses: [], ok: 0, total: 0 };
   const shape = getShape(linea.numero, sentido, stops);
-  if (window.BusSevBackend.viaServidor) return lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado);
+  const ruta = await getRuta(linea.numero).catch(() => null);
+  if (window.BusSevBackend.viaServidor) return lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado, ruta);
   const best = new Map();
   const MAX_CONSULTAS = 8;
   let ok = 0, hechas = 0, limited = false, fallos = 0;
@@ -2475,7 +2516,7 @@ async function liveBusesLine(linea, sentido, stops, alAvanzar, cancelado = () =>
     if (cancelado()) break;
     if (d.upstream_status === 'unavailable') { k -= 3; continue; }
     ok++;
-    const mias = (d.tiempos || []).filter((t) => lineaFor(t.linea)?.numero === linea.numero && (!t.sentido || t.sentido === sentido) && t.distancia_metros != null);
+    const mias = (d.tiempos || []).filter((t) => lineaFor(t.linea)?.numero === linea.numero && t.distancia_metros != null && vaEnSentido(t, k, linea, sentido, stops, ruta));
     let masLejos = null;
     for (const t of mias) {
       const w = locateOnShape(shape, k, t.distancia_metros);
@@ -2489,14 +2530,19 @@ async function liveBusesLine(linea, sentido, stops, alAvanzar, cancelado = () =>
     // Menos autobuses de los que da TUSSAM por parada: no hay más por detrás
     if (mias.length < porParadaTussam || !masLejos) break;
     // Siguiente: la parada justo por detrás del autobús más lejano (siempre más atrás que la actual)
-    k = Math.min(masLejos.seg - 1, k - 1);
+    // (si entre esas dos paradas hay mucho trecho, puede venir otro autobús pegado: se mira en la de delante)
+    const sg = masLejos.seg, trecho = sg > 0 ? shape.cum[shape.idx[sg]] - shape.cum[shape.idx[sg - 1]] : 0;
+    k = Math.min(trecho > 900 ? sg : sg - 1, k - 1);
   }
   return { buses: [...best.values()], ok, total: hechas, limited, porCalle: shape.porCalle };
 }
 /* Con tu servidor (como SeviBus): la línea entera en UNA sola consulta.
    Se pregunta por una de cada 3 paradas a la vez (el servidor lo hace por nosotros y guarda las respuestas),
    así cada autobús se mide desde la parada que tiene justo delante: posición más exacta y sin saltos. */
-async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado) {
+/* ¿Este autobús (t) que da la parada k va en el sentido que se está mirando? */
+const vaEnSentido = (t, k, linea, sentido, stops, ruta) => (t.sentido ? t.sentido === sentido
+  : k === stops.length - 1 || !ruta?.[sentido] || sentidoDe(ruta, stops[k].codigo, null, t.destino, t.distancia_metros, linea.numero) === sentido);
+async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado, ruta) {
   const paso = Math.max(3, Math.ceil(stops.length / 16));
   const ks = [];
   for (let i = stops.length - 1; i >= 0 && ks.length < 16; i -= paso) ks.push(i);
@@ -2510,7 +2556,7 @@ async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado) 
     ok++;
     const k = ks[n];
     for (const t of r.value.tiempos || []) {
-      if (lineaFor(t.linea)?.numero !== linea.numero || (t.sentido && t.sentido !== sentido) || t.distancia_metros == null) continue;
+      if (lineaFor(t.linea)?.numero !== linea.numero || t.distancia_metros == null || !vaEnSentido(t, k, linea, sentido, stops, ruta)) continue;
       const w = locateOnShape(shape, k, t.distancia_metros);
       if (w.fuera) continue;
       const key = t.vehiculo != null ? `v${t.vehiculo}` : `${w.seg}-${Math.round(w.pos[0] * 2000)}-${Math.round(w.pos[1] * 2000)}`;
@@ -2522,7 +2568,7 @@ async function lineaDeGolpe(linea, sentido, stops, shape, alAvanzar, cancelado) 
   alAvanzar?.([...best.values()]);
   return { buses: [...best.values()], ok, total: ks.length, limited, porCalle: shape.porCalle };
 }
-const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? (b.acaba ? `Acaba de llegar a ${esc(b.hacia)}` : b.min <= 0 ? `Llegando a ${esc(b.hacia)}` : `Dentro de ${b.min} min llega a ${esc(b.hacia)}`) : (b.acaba ? 'Acaba de llegar a la parada' : `${b.min <= 0 ? 'Llegando' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}`)}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
+const busPopup = (b, label) => `<b>Línea ${esc(label)}</b> → ${esc(b.destino)}<br>${b.hacia ? (b.acaba ? `Acaba de llegar a ${esc(b.hacia)}` : b.min <= 0 ? `Llegando a ${esc(b.hacia)}` : `Dentro de ${b.min} min llega a ${esc(b.hacia)}`) : (b.acaba ? 'Acaba de llegar a la parada' : `${b.min <= 0 ? 'Llegando' : b.mas30 ? 'Llega en más de 30 min' : `Llega en ${b.min} min`} · a ${fmtDist(b.dist)}${b.previo ? '<br>Todavía viene por el otro sentido' : ''}`)}${b.vehiculo ? `<br><span class="muted">Autobús ${esc(b.vehiculo)}</span>` : ''}`;
 
 /* ---------- Desvíos en el mapa de una línea ----------
    Con el texto del aviso (window.avisosTussam.desvioDeLinea) se buscan, entre las paradas de este sentido, las
@@ -2767,7 +2813,7 @@ function tramosConCarril(caminos) {
 /* CARRILES-FIN */
 /* Dibuja los buses que vienen a una parada y su camino */
 function drawApproaching(bm, markers, buses) {
-  const conPath = buses.filter((b) => b.path?.length > 1);
+  const conPath = buses.filter((b) => b.path?.length > 1 && !b.previo);   // de los que aún hacen el otro sentido no se pinta el camino
   // Cada camino va centrado sobre su calle; solo donde coinciden varias líneas se separan en paralelo.
   const tramos = tramosConCarril(conPath.map((b) => ({ linea: String(b.linea ?? b.color), color: safeColor(b.color, '#3d8bfd'), path: b.path })));
   bm.source('bs-paths', fc(tramos.map((t) => lineF(t.pts, { color: safeColor(conPath[t.i].color, '#3d8bfd'), carril: t.carril, ancho: t.ancho }))));
@@ -3104,14 +3150,15 @@ function selectStop(p) {
       if (mapState.sel !== p) return;
       await getLineas().catch(() => null);
       ultimosTiempos.set(p.codigo, d.tiempos || []); window.avisos?.actualizar(p.codigo, d.tiempos);
-      setHTML($('#sh-board'), boardHTML(d.tiempos, d.upstream_status || 'ok', { limit: 6, codigo: p.codigo }));
-      $('#sh-upd').textContent = `${d.upstream_status && d.upstream_status !== 'ok' ? 'TUSSAM no responde' : 'En directo'} · ${fmtClock()}`;
-      const buses = await estimateBuses(p.codigo, d.tiempos);
+      const mal = d.upstream_status && d.upstream_status !== 'ok', lista = mal ? d.tiempos || [] : conRecienLlegados(p.codigo, d.tiempos);
+      setHTML($('#sh-board'), boardHTML(lista, d.upstream_status || 'ok', { limit: 6, codigo: p.codigo }));
+      $('#sh-upd').textContent = d.stale ? `Últimos datos, de las ${fmtClock(new Date(d.cached_at))}` : `${mal ? 'TUSSAM no responde' : 'En directo'} · ${fmtClock(d.at ? new Date(d.at) : undefined)}`;
+      const buses = await estimateBuses(p.codigo, lista);
       if (mapState.sel !== p) return;
       drawApproaching(bm, mapState.markers, buses);
       if (first && buses.length) {
         first = false;
-        bm.fit([[p.latitud, p.longitud], ...buses.slice(0, 4).map((b) => b.pos)], { padding: { top: 90, left: 40, right: 40, bottom: (mapState.sheetVisible || sheet.offsetHeight * 0.58) + 30 }, anim: true });
+        bm.fit([[p.latitud, p.longitud], ...paraEncuadrar(buses)], { padding: { top: 90, left: 40, right: 40, bottom: (mapState.sheetVisible || sheet.offsetHeight * 0.58) + 30 }, anim: true });
       }
     } catch (e) {
       if (mapState.sel !== p) return;
@@ -3600,7 +3647,7 @@ views.parada = (el, codigo) => {
     const grupos = groupArrivals(ts);
     if (!grupos.length) { toast('Ahora mismo no viene ningún autobús a esta parada.'); return; }
     openModal(`<h2>¿Qué autobús?</h2><p class="help">Elige el autobús y te digo las opciones de aviso.</p>
-      <ul class="board">${grupos.map((g, n) => `<li class="arr tappable" data-n="${n}" role="button" tabindex="0">${badge(g.linea, g.color)}<div class="arr-dest"><b>${esc(g.destino || '')}</b></div><div class="arr-times">${minutesHTML(g.buses[0].tiempo_minutos)}</div></li>`).join('')}</ul>
+      <ul class="board">${grupos.map((g, n) => `<li class="arr tappable" data-n="${n}" role="button" tabindex="0">${badge(g.linea, g.color)}<div class="arr-dest"><b>${esc(g.destino || '')}</b></div><div class="arr-times">${minutesHTML(g.buses[0].tiempo_minutos, false, g.buses[0].mas30)}</div></li>`).join('')}</ul>
       <div class="actions"><button class="btn ghost" type="button" id="ab-x">Cancelar</button></div>`, (m, close) => {
       $('#ab-x', m).onclick = close;
       m.querySelectorAll('[data-n]').forEach((li) => { li.onclick = () => {
@@ -3724,7 +3771,7 @@ views.parada = (el, codigo) => {
         if (dead) return;
         await bm.ready;
         drawApproaching(bm, markers, buses);
-        if (first && buses.length) { first = false; bm.fit([[info.latitud, info.longitud], ...buses.slice(0, 4).map((b) => b.pos)], { padding: 50 }); }
+        if (first && buses.length) { first = false; bm.fit([[info.latitud, info.longitud], ...paraEncuadrar(buses)], { padding: 50 }); }
         $('#p-map-note', el).textContent = buses.length
           ? 'Cada autobús aparece donde está ahora, calculado con la distancia que da TUSSAM. Toca uno para ver cuánto le falta.'
           : 'Cuando haya autobuses en camino, verás aquí por dónde vienen.';

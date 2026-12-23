@@ -66,7 +66,7 @@ public class ParadaTileService extends TileService {
                 if (l == null || l.isEmpty()) titulo = "Sin buses ahora";
                 else {
                     TussamTiempos.Llegada a = l.get(0);
-                    titulo = a.linea + " · " + (a.minutos <= 0 ? "llegando" : a.minutos + " min");
+                    titulo = a.linea + " · " + (a.minutos <= 0 ? "llegando" : a.minTxt());
                     if (l.size() > 1) { TussamTiempos.Llegada b = l.get(1); sub = nombre + " · luego " + b.linea + " " + (b.minutos <= 0 ? "ya" : b.minutos + "'"); }
                 }
             } catch (Exception e) { titulo = "Sin conexión"; }

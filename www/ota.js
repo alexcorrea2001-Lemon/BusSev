@@ -116,7 +116,7 @@
         if (!(vale && meta && meta.generado === man.generado)) guardar(P + 'pendiente', '1');
         return anotar('Datos nuevos descargados (' + man.generado.slice(0, 10) + '): se usarán al abrir la app.');
       } catch (e) {
-        return anotar('No se han podido bajar los datos' + (e && e.name === 'AbortError' ? ' (tarda demasiado)' : ': ' + ((e && e.message) || 'error')) + '. Se siguen usando los que ya hay.');
+        return anotar('No se han podido bajar los datos' + (e && e.name === 'AbortError' ? ' (tarda demasiado)' : ': ' + (window.textoError ? window.textoError(e, 'ha fallado algo').replace(/^./, function (c) { return c.toLowerCase(); }).replace(/\.$/, '') : (e && e.message) || 'error')) + '. Se siguen usando los que ya hay.');
       } finally { clearTimeout(t); }
     })();
     ocupado = p;

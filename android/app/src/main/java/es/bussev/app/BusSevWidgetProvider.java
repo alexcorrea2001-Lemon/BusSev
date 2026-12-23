@@ -221,7 +221,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
                             v.setTextViewText(ROW_LINE[r], a.linea);
                             v.setTextColor(ROW_LINE[r], visible(a.color));
                             v.setTextViewText(ROW_DEST[r], a.destino);
-                            v.setTextViewText(ROW_MIN[r], a.minutos <= 0 ? "ya" : (a.minutos + " min"));
+                            v.setTextViewText(ROW_MIN[r], a.minutos <= 0 ? "ya" : a.minTxt());
                         }
                         v.setTextViewText(R.id.w_updated, "Actualizado a las " + hora()); prefs(context).edit().putLong("pintado_" + widgetId, System.currentTimeMillis()).apply();
                     }
@@ -318,7 +318,7 @@ public class BusSevWidgetProvider extends AppWidgetProvider {
             sb.append(a.linea);
             sb.setSpan(new ForegroundColorSpan(visible(a.color)), ini, sb.length(), 0);
             sb.setSpan(new StyleSpan(Typeface.BOLD), ini, sb.length(), 0);
-            sb.append(" ").append(a.minutos <= 0 ? "ya" : a.minutos + " min");
+            sb.append(" ").append(a.minutos <= 0 ? "ya" : a.minTxt());
         }
         return sb;
     }

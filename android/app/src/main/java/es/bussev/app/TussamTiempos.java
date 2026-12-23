@@ -34,6 +34,8 @@ class TussamTiempos {
         Llegada(String linea, String destino, int segundos, String color) {
             this.linea = linea; this.destino = destino; this.segundos = segundos; this.minutos = segundos / 60; this.color = color;
         }
+        /** «7 min». Más allá de media hora TUSSAM solo dice «más de 30» (se guarda como 31): no se inventa el minuto. */
+        String minTxt() { return segundos == 31 * 60 ? "+30 min" : minutos + " min"; }
     }
 
     static String leer(InputStream in) throws Exception {
