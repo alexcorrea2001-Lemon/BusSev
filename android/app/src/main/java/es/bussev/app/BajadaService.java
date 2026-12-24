@@ -90,8 +90,10 @@ public class BajadaService extends Service implements LocationListener {
 
         canales();
         Notification n = fija("Buscando tu posición…");
-        if (Build.VERSION.SDK_INT >= 29) startForeground(ID_FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
-        else startForeground(ID_FIJA, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID_FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            else startForeground(ID_FIJA, n);
+        } catch (Exception e) { parar(); return START_NOT_STICKY; }   // sin permiso de ubicación, o Android lo relanza de fondo: no se puede
 
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) { parar(); return START_NOT_STICKY; }
@@ -172,7 +174,7 @@ public class BajadaService extends Service implements LocationListener {
                 .setOngoing(true).setOnlyAlertOnce(true)
                 .setContentIntent(LlegadaReceiver.abrirParada(this, codigoDestino, ID_FIJA))
                 .addAction(0, "Parar", piParar());
-        if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
+        b.setColor(0xFFD41C2B);
         // Android 16: chip en la barra con lo que queda («3 paradas», «Próxima»)
         SensorService.promocionar(b, chipCorto(texto));
         return b.build();
@@ -200,7 +202,7 @@ public class BajadaService extends Service implements LocationListener {
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setContentIntent(LlegadaReceiver.abrirParada(this, codigoDestino, ID_BAJAR));
         if (Build.VERSION.SDK_INT < 26) { b.setPriority(Notification.PRIORITY_HIGH); b.setDefaults(Notification.DEFAULT_ALL); }
-        if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
+        b.setColor(0xFFD41C2B);
         try { nm.notify(ID_BAJAR, b.build()); } catch (SecurityException ignored) { }
         // Vibración propia por si el canal está en silencio
         try {

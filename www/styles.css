@@ -201,7 +201,6 @@ main { position: relative; overflow: hidden; min-height: 0; }
 .lg-stop { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .2); }
 .lg-path { width: 22px; height: 4px; border-radius: 2px; background: #3d8bfd; }
 .lg-path.previo { border-radius: 0; background: repeating-linear-gradient(90deg, #3d8bfd 0 6px, transparent 6px 8px); }
-.lg-bus { width: 20px; height: 12px; border-radius: 4px; background: #d41c2b; }
 .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .seg { grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
@@ -578,11 +577,9 @@ details.set-group[open] > summary::after { transform: rotate(-90deg); }
 .fiesta { inset: 0; pointer-events: none; overflow: hidden; contain: strict; }
 .fiesta span { position: absolute; top: -40px; line-height: 1; will-change: transform; animation: caer linear infinite; }
 .fiesta-img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .2)); }
-.f-subir span { top: auto; bottom: -40px; animation-name: subir; opacity: .55; color: #e2b74a; }
 .f-volar span { animation-name: volar; }
 :root[data-tematica="navidad"] .fiesta span { color: #fff; }
 @keyframes caer { from { transform: translate3d(0, 0, 0) rotate(0); } to { transform: translate3d(var(--dx), 112vh, 0) rotate(var(--r)); } }
-@keyframes subir { from { transform: translate3d(0, 0, 0) scale(.7); opacity: 0; } 15% { opacity: .6; } to { transform: translate3d(var(--dx), -112vh, 0) scale(1.1); opacity: 0; } }
 @keyframes volar { 0% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(calc(var(--dx) * 1.5), 30vh, 0) rotate(-12deg); } 50% { transform: translate3d(calc(var(--dx) * -1), 58vh, 0) rotate(10deg); } 75% { transform: translate3d(var(--dx), 84vh, 0) rotate(-8deg); } 100% { transform: translate3d(0, 112vh, 0); } }
 html.oculta .fiesta span, html.oculta .topbar::after { animation-play-state: paused; }
 
@@ -1331,11 +1328,11 @@ body[data-view="tuano"] .topbar, body[data-view="tuano"] .tabbar { visibility: h
 .wr { position: absolute; inset: 0; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; touch-action: manipulation; color: #fff; }
 .wr-barras { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 12px; display: flex; gap: 4px; }
 .wr-barras span { flex: 1; height: 3px; border-radius: 4px; background: rgb(255 255 255 / .3); overflow: hidden; }
-.wr-barras i { display: block; height: 100%; width: 0; background: #fff; }
-.wr-barras .hecha i { width: 100%; }
+.wr-barras i { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: #fff; }
+.wr-barras .hecha i { transform: none; }
 .wr-barras .ahora i { animation: wr-barra linear forwards; }
 .wr.pausa .wr-barras .ahora i, .wr.pausa .wr-s * { animation-play-state: paused !important; }
-@keyframes wr-barra { to { width: 100%; } }
+@keyframes wr-barra { to { transform: none; } }
 .wr-cerrar { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top, 0px) + 22px); right: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .18); color: #fff; display: grid; place-items: center; }
 .wr-cerrar svg { width: 22px; height: 22px; }
 .wr-pag { position: absolute; inset: 0; overflow: hidden; transition: background .4s; }
@@ -1584,7 +1581,8 @@ html[data-vt="atras"]::view-transition-new(root) { animation-name: vt-entra-izq;
 .sitio-parada { text-decoration: none; color: inherit; align-items: center; }
 =======
 /* Ahorro de batería: se paran solo los adornos que se mueven sin parar (las animaciones normales siguen) */
-:root.ahorro .topbar::before, :root.ahorro .topbar::after, :root.ahorro .cl-nube, :root.ahorro .cl-est, :root.ahorro .cl-gota, :root.ahorro .fiesta span, :root.ahorro .fiesta .f-fuego { animation-play-state: paused !important; }
+:root.ahorro .topbar::before, :root.ahorro .topbar::after, :root.ahorro :is(.cl-nube, .cl-est, .cl-gota, .fiesta span, .fiesta .f-fuego), :root.ahorro .wr-banner::after,
+:root.reposo .topbar::before, :root.reposo .topbar::after, :root.reposo :is(.cl-nube, .cl-est, .cl-gota, .fiesta span, .fiesta .f-fuego, .f-cruza, .f-cruza svg, .mono-via, .mono-tren), :root.reposo .wr-banner::after { animation-play-state: paused !important; }
 :root.ahorro #fiesta-cielo .f-cruza { display: none; }
 :root.ahorro .skeleton::after, :root.ahorro .board-skel::after, :root.ahorro .sk-fila::after { animation: none !important; }
 .datos-mes { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); color: var(--ink) !important; }

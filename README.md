@@ -256,6 +256,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 <a id="bateria-datos"></a>
 
 ### 🔋 Batería y datos
+- **Adornos de las fiestas** (luces, copos…): se quedan quietos si llevas un minuto sin tocar la pantalla y siguen al tocarla.
 - **Ahorro de batería** (automático, siempre o nunca): en automático se pone solo con el ahorro de batería de
   Android o con un 15 % o menos sin cargar, y Ajustes te dice cuándo está ahorrando y por qué. Los tiempos se piden
   como mucho cada minuto, se quedan quietos el cielo de la barra y el brillo de la tarjeta al inclinarla, y el
@@ -292,7 +293,7 @@ el horario oficial y la información de paradas y líneas, que va guardada dentr
 - Cada cuánto **se actualizan los tiempos** y si ver los **autobuses en directo** en el mapa.
 - **Accesibilidad**: **modo sencillo** (solo lo esencial y botones grandes), tamaño del texto, botones más grandes,
   alto contraste, menos animaciones, vibración y **lectura en voz alta** (también al abrir una parada).
-- **Tus datos**: **copia de seguridad** de favoritas (con su aspecto), tarjetas (con sus avisos) y todos los ajustes en un
+- **Tus datos**: **copia de seguridad** de favoritas (con su aspecto), tarjetas (con sus avisos), avisos que se repiten y todos los ajustes en un
   archivo, para pasarlo a otro móvil, y la fecha hasta la que valen los datos de líneas y paradas que lleva la app.
 - **Actualizaciones**: busca, descarga e instala la versión nueva desde la propia app, y te enseña sus novedades:
   también, cuando la revisión diaria trae datos nuevos de TUSSAM, **qué líneas cambian de
@@ -364,7 +365,7 @@ sí da: el número y la caducidad.
 No. TUSSAM no publica ese historial en su web pública.
 
 **¿Puedo hacer una copia de mis favoritas y tarjetas?**
-Sí: *Ajustes → Tus datos → Copia de seguridad*. Guarda favoritas, tarjetas (con su historial de saldo), ajustes y
+Sí: *Ajustes → Tus datos → Copia de seguridad*. Guarda favoritas, tarjetas (con su historial de saldo), avisos que se repiten, ajustes y
 lo de «Tu año», y te sirve para pasarlo todo a otro móvil.
 
 ---

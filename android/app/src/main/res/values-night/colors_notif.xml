@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notificación única «aviso + Pasaporte» (oscuro) -->
+<!-- Notificación del aviso de llegada (oscuro) -->
 <resources>
     <color name="n_texto">#FFFFFFFF</color>
     <color name="n_texto2">#B3FFFFFF</color>

@@ -75,10 +75,5 @@ const b = await arrancar({ hash: '#pasaporte', ls: { 'bussev.settings': { avisar
 await espera(800);
 assert.ok(!b.$('#view-pasaporte'), 'ya no existe la pantalla del Pasaporte');
 assert.deepEqual(b.errores.filter((e) => !/maplibre|mapa/i.test(e)), [], 'sin errores al abrir un enlace antiguo');
-// Se borran los datos antiguos del Pasaporte guardados en el móvil
-const c = await arrancar({ ls: { 'bussev.pasaporte': { viajes: [{ id: 'x' }], logros: { 's:giralda': 1 } }, 'bussev.settings': { avisarVersion: false, contarViajes: true } } });
-await espera(300);
-assert.equal(c.w.localStorage.getItem('bussev.pasaporte'), null, 'se borran los datos del Pasaporte');
-assert.equal(c.w.eval("'contarViajes' in settings"), false, 'y su ajuste');
 console.log('tanda5: ok');
 process.exit(0);

@@ -25,22 +25,8 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "BusSevViaje")
 public class ViajePlugin extends Plugin {
     private static ViajePlugin instancia;
-    @Override public void load() { instancia = this; limpiarPasaporte(getContext()); }
+    @Override public void load() { instancia = this; }
 
-    /* Desde la 2.3.0 no existe el Pasaporte: se borra lo que guardaba (viajes sin recoger, estado del seguimiento y canales de notificación) */
-    static void limpiarPasaporte(Context c) {
-        try {
-            c.getSharedPreferences(LlegadaReceiver.PREFS, Context.MODE_PRIVATE).edit()
-                    .remove("viajesPendientes").remove("auto").remove("latido").remove("autoEspera").remove("autoEsperaT").remove("previsto").remove("avisado").apply();
-            if (Build.VERSION.SDK_INT >= 26) {
-                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
-                if (nm != null) {
-                    for (String id : new String[]{"bussev_logros", "bussev_auto", "bussev_auto_silencio", "bussev_auto16"}) nm.deleteNotificationChannel(id);
-                    nm.cancel(7601);
-                }
-            }
-        } catch (Exception ignored) { }
-    }
     /* Avisa a la web (si la app está abierta, aunque sea de fondo) */
     static void emitir(String evento, String dato) {
         try {

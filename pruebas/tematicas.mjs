@@ -3,7 +3,7 @@ import { arrancar } from './humo.mjs';
 const R = process.argv[2];
 process.on('uncaughtException', (e) => { console.log('EXCEPCIÓN', String(e.stack).split('\n').slice(0, 5).join(' | ')); process.exit(1); });
 const favs = [{ codigo: '194', lineas: [] }];
-const a = await arrancar({ ls: { 'bussev.favs': favs, 'bussev.settings': { tematicaAuto: false, tematica: 'semanasanta', avisarVersion: false } } });
+const a = await arrancar({ hoy: '2026-12-15T11:00', ls: { 'bussev.favs': favs, 'bussev.settings': { tematicaAuto: false, tematica: 'semanasanta', avisarVersion: false } } });
 const ev = (c) => new vm.Script(c).runInContext(a.dom.getInternalVMContext());
 await a.espera(900);
 const saludo = () => (a.$('#fav-fiesta')?.textContent || '').replace(/\s+/g, ' ').trim();

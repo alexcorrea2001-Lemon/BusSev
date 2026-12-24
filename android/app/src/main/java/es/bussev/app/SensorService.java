@@ -69,8 +69,10 @@ public class SensorService extends Service {
 
         canal();
         Notification n = fija("Mirando dónde va…", null);
-        if (Build.VERSION.SDK_INT >= 34) startForeground(ID_FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
-        else startForeground(ID_FIJA, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) startForeground(ID_FIJA, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            else startForeground(ID_FIJA, n);
+        } catch (Exception e) { parar(); return START_NOT_STICKY; }   // Android no deja ahora (p. ej. lo relanza de fondo)
         try {
             PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
             if (wl == null && pm != null) { wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bussev:sensor"); wl.setReferenceCounted(false); }
@@ -189,7 +191,7 @@ public class SensorService extends Service {
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(LlegadaReceiver.abrirParada(this, codigo, ID_FIJA))
                 .addAction(0, "Parar", piParar());
-        if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
+        b.setColor(0xFFD41C2B);
         // El mismo diseño que el aviso de llegada: etiquetas y barra con el autobús acercándose a tu parada
         String p1 = minutos < 0 ? "📳 Modo sensor" : minutos <= 1 ? "📳 Llegando" : minutos > 5 ? "📳 Vibro a 5 min" : "📳 Vibro cada minuto";
         boolean sinDatos = texto != null && texto.startsWith("Sin datos");

@@ -47,23 +47,16 @@ jobs:
           java-version: 17
 
       # Los datos (TUSSAM, Metro, Cercanías) los actualiza cada día «Datos por internet» (datos.yml): aquí se usan los del repositorio.
-      - name: ¿Hace falta compilar?
-        id: seguir
-        run: echo "si=si" >> "$GITHUB_OUTPUT"
-
       - name: Instalar Capacitor
-        if: steps.seguir.outputs.si == 'si'
         run: npm ci
 
       # Copia de los recorridos dibujados de antes, para contar luego qué líneas cambian en el mapa
       - name: Guardar los recorridos de antes (para las novedades)
-        if: steps.seguir.outputs.si == 'si'
         run: cp www/recorridos.js "$RUNNER_TEMP/recorridos_antes.js" 2>/dev/null || echo "No había recorridos."
 
       # Recorridos por calle: es un extra. Si el servidor de mapas falla o tarda,
       # NO se detiene la compilación; la app usa líneas rectas entre paradas.
       - name: Calcular recorridos por calle (opcional)
-        if: steps.seguir.outputs.si == 'si'
         continue-on-error: true
         timeout-minutes: 18
         env:
@@ -75,7 +68,6 @@ jobs:
       # Los recorridos se guardan en el repositorio: la próxima vez, si los datos no han cambiado,
       # no se vuelven a calcular (compila en unos minutos menos y no se carga a los servidores de mapas)
       - name: Guardar los recorridos en el repositorio
-        if: steps.seguir.outputs.si == 'si'
         continue-on-error: true
         run: |
           if git diff --quiet -- www/recorridos.js; then
@@ -90,7 +82,6 @@ jobs:
 
       # Número de versión dentro de la app (para el botón «Buscar actualización» de Ajustes)
       - name: Apuntar la versión
-        if: steps.seguir.outputs.si == 'si'
         run: |
           # «datos»: de cuándo son los datos que lleva este APK (los de internet solo se usan si son más nuevos)
           DATOS="$(node -e 'try{process.stdout.write(JSON.parse(require("fs").readFileSync("datos/manifest.json","utf8")).generado)}catch(e){}')"
@@ -101,7 +92,6 @@ jobs:
       # Las imágenes demasiado pesadas (p. ej. una foto original subida tal cual) se reducen solo para el APK:
       # en la app se ven pequeñas, y así el APK pesa menos y se descarga antes. El repositorio no se toca.
       - name: Reducir imágenes demasiado grandes
-        if: steps.seguir.outputs.si == 'si'
         run: |
           pip install --quiet --disable-pip-version-check pillow || echo "No se ha podido instalar Pillow."
           python3 scripts/optimizar_imagenes.py www/img || echo "No se han podido reducir (no pasa nada)."
@@ -110,7 +100,6 @@ jobs:
       # (horarios, temáticas, avisos, pantallas…). Si alguna falla, la compilación se para aquí y NO se publica el
       # APK, para que el fallo no llegue al móvil. En el log sale qué ha fallado.
       - name: Comprobaciones automáticas
-        if: steps.seguir.outputs.si == 'si'
         run: |
           npm install --no-save --no-audit --no-fund jsdom@31
           node pruebas/ejecutar.mjs
@@ -118,7 +107,6 @@ jobs:
       # Credenciales de la API de TUSSAM: viven en un Secret del repositorio (nunca en el código).
       # Aquí se cifran dentro de Android (Claves.java) antes de compilar el APK.
       - name: Credenciales de TUSSAM
-        if: steps.seguir.outputs.si == 'si'
         env:
           TUSSAM_SECRETS_JS: ${{ secrets.TUSSAM_SECRETS_JS }}
           ACTUALIZAR_TOKEN: ${{ secrets.ACTUALIZAR_TOKEN }}
@@ -142,12 +130,10 @@ jobs:
           echo "www/secrets.js creado para el APK."
 
       - name: Copiar la app al proyecto Android
-        if: steps.seguir.outputs.si == 'si'
         run: npx cap sync android
 
       # La clave de firma vive en los «Secrets» del repositorio (nunca en el código ni en los registros)
       - name: Preparar la firma
-        if: steps.seguir.outputs.si == 'si'
         env:
           CLAVE: ${{ secrets.BUSSEV_KEYSTORE_BASE64 }}
         run: |
@@ -159,7 +145,6 @@ jobs:
           echo "BUSSEV_KEYSTORE=$RUNNER_TEMP/bussev.keystore" >> "$GITHUB_ENV"
 
       - name: Compilar
-        if: steps.seguir.outputs.si == 'si'
         working-directory: android
         env:
           BUSSEV_KEYSTORE_PASSWORD: ${{ secrets.BUSSEV_KEYSTORE_PASSWORD }}
@@ -178,12 +163,10 @@ jobs:
           [ "$ok" = si ]
 
       - name: Renombrar APK
-        if: steps.seguir.outputs.si == 'si'
         run: cp android/app/build/outputs/apk/release/app-release.apk BusSev.apk
 
       # Qué hay en esta versión: los cambios desde la versión publicada anterior (para la descripción en Releases)
       - name: Lista de cambios de esta versión
-        if: steps.seguir.outputs.si == 'si'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,7 +176,6 @@ jobs:
 
       # Si ya existía esta misma versión (la has vuelto a compilar), se sustituye por la nueva
       - name: Quitar la publicación anterior de esta misma versión
-        if: steps.seguir.outputs.si == 'si'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release delete "v$VERSION" --cleanup-tag --yes --repo "${{ github.repository }}" || echo "Es una versión nueva."
@@ -201,11 +183,9 @@ jobs:
       # Lo que ha cambiado en líneas, paradas y recorridos (www/novedades.json): va en la descripción de la
       # versión, para que la app lo enseñe en el aviso de actualización antes de descargar.
       - name: Novedades de los datos para la publicación
-        if: steps.seguir.outputs.si == 'si'
         run: node scripts/novedades.mjs --publicar www/novedades.json || true
 
       - name: Publicar en Releases
-        if: steps.seguir.outputs.si == 'si'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ env.VERSION }}
@@ -228,7 +208,6 @@ jobs:
       # Solo se deja publicada la última versión: las anteriores a la 1.3.9 llevaban las credenciales de TUSSAM
       # sin cifrar dentro del APK, y la app solo necesita la última para actualizarse.
       - name: Borrar las versiones anteriores de Releases (y sus etiquetas)
-        if: steps.seguir.outputs.si == 'si'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}

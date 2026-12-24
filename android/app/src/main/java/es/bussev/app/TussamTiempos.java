@@ -35,7 +35,8 @@ class TussamTiempos {
             this.linea = linea; this.destino = destino; this.segundos = segundos; this.minutos = segundos / 60; this.color = color;
         }
         /** «7 min». Más allá de media hora TUSSAM solo dice «más de 30» (se guarda como 31): no se inventa el minuto. */
-        String minTxt() { return segundos == 31 * 60 ? "+30 min" : minutos + " min"; }
+        String minTxt() { return minTxt(segundos); }
+        static String minTxt(int seg) { return seg == 31 * 60 ? "+30 min" : seg / 60 + " min"; }
     }
 
     static String leer(InputStream in) throws Exception {
@@ -115,6 +116,12 @@ class TussamTiempos {
     static List<Llegada> tiempos(String codigo, String token) throws Exception {
         HttpURLConnection c = abrirTiempos(urlTiempos(formaTiempos, codigo), token);
         int cod = c.getResponseCode();
+        if (cod == 401) {   // TUSSAM ya no quiere ese token (aunque aún le quedaba tiempo): se pide otro y se repite una vez
+            c.disconnect();
+            token = token(true);
+            c = abrirTiempos(urlTiempos(formaTiempos, codigo), token);
+            cod = c.getResponseCode();
+        }
         if (cod == 400 || cod == 404) {
             for (int i = 0; i < 4; i++) {
                 if (i == formaTiempos) continue;

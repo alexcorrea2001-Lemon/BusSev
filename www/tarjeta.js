@@ -145,7 +145,7 @@ const tarjeta = {
     return res;
   },
   /* Convierte la respuesta de la API de TUSSAM (estadoTarjeta) al mismo formato que «interpretar» */
-  desdeApi(j, num) {
+  desdeApi(j) {
     const titulo = j?.nombreTitulo ? String(j.nombreTitulo).trim() : null;
     const saldo = j?.saldoMonedero != null ? Math.round(Number(j.saldoMonedero)) / 1000 : null;   // viene en milésimas de euro
     const cadRaw = [j?.caducidad, j?.finValidez].find((x) => x && String(x).trim()) || null;
@@ -657,7 +657,6 @@ views.tarjeta = (el) => {
   function avisosHTML(c, u) {
     const s = c.avisoSaldo || { on: false, importe: 3 };
     const k = c.avisoCaducidad || { on: false, dias: [15, 3] };
-    const sinCad = u?.sinCaducidad;
     const tipoId = tipoDeTarjeta(c, u);
     const conSaldo = llevaSaldo(tipoId, u?.saldo) && !u?.sinSaldoWeb;   // solo bonobús de saldo
     // Saldo bajo: solo si la tarjeta lleva saldo

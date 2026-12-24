@@ -31,8 +31,7 @@
   const ordenLineas = new Map(D.lineas.map((l, i) => [l.numero, i]));
   const recorridoBase = new Map(recorrido);   // lo que trae la app de fábrica (se compara siempre con esto)
 
-  /* Cuando caducan los datos oficiales incluidos en la app (o falta una línea),
-     se piden las paradas de la línea a TUSSAM en directo y se guardan 7 días. */
+  /* Fecha hasta la que valen los datos oficiales que lleva la app (se dice en Ajustes) */
   const caducados = () => !!D.caduca && Date.now() > Date.parse(D.caduca + 'T23:59:59');
   const fhTussam = () => { const d = new Date(); const z = (n) => String(n).padStart(2, '0'); return `${z(d.getDate())}-${z(d.getMonth() + 1)}-${d.getFullYear()}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
   const leerCache = (k, ms = 7 * 86400_000) => { try { const v = JSON.parse(localStorage.getItem('bussev.live.' + k) || 'null'); return v && Date.now() - v.at < ms ? v.data : null; } catch { return null; } };
@@ -53,12 +52,12 @@
   try { diagVivo = localStorage.getItem('bussev.diagVivo') || ''; } catch { /* */ }
   const anotarDiag = (s) => { diagVivo = s; try { localStorage.setItem('bussev.diagVivo', s); } catch { /* */ } };
   const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  async function recorridoLive(numero, { fresco = false, prioridad = 'baja' } = {}) {
-    const clave = fresco ? 'recw.' + numero : 'rec.' + numero;
-    const c = leerCache(clave, fresco ? VIVO_MS : undefined); if (c) return c;
+  async function recorridoLive(numero, prioridad = 'baja') {
+    const clave = 'recw.' + numero;
+    const c = leerCache(clave, VIVO_MS); if (c) return c;
     const dg = [];
     const info = (await lineasLive().catch((e) => { dg.push(`líneas: ${e?.message || 'error'}`); return []; })).find((x) => x.numero === numero);
-    if (!info) { if (fresco) anotarDiag(`Línea ${numero}: no se ha encontrado en la lista de TUSSAM. ${dg.join(' ')}`.trim()); return null; }
+    if (!info) { anotarDiag(`Línea ${numero}: no se ha encontrado en la lista de TUSSAM. ${dg.join(' ')}`.trim()); return null; }
     const out = [];
     let completo = true;   // si falla un sentido no vale lo que haya: la línea se quedaría sin ida o sin vuelta
     for (const sentido of [1, 2]) {
@@ -80,20 +79,17 @@
       });
       dg.push(`sentido ${sentido}: ${estado || 'sin respuesta'}, ${lista.length} elementos, ${validas} paradas válidas${lista.length && !validas ? ' · campos: ' + Object.keys(lista[0] || {}).slice(0, 8).join(',') : ''}`);
     }
-    if (fresco) anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${dg.join(' | ')}`);
+    anotarDiag(`Línea ${numero} (${new Date().toLocaleTimeString('es-ES')}): ${dg.join(' | ')}`);
     if (!completo || !out.length) return null;
     guardarCache(clave, out);
     return out;
   }
+  /* Las paradas de una línea, siempre al momento: las que hay en el móvil (las de hoy, si ya se han pedido). Ponerlas al
+     día es cosa de recorridoVivo, por detrás. Antes, pasada la fecha de los datos oficiales, cada línea se quedaba en
+     blanco hasta que contestaba TUSSAM. Solo se espera si la línea es nueva y no está en los datos. */
   async function recorridoDe(numero) {
-    const local = recorrido.get(numero);
-    if (local && !caducados()) return local;
-    const live = await recorridoLive(numero).catch(() => null);
-    if (live) {
-      for (const p of live) if (!paradaByCode.has(p.codigo)) paradaByCode.set(p.codigo, p);
-      return live;
-    }
-    return local || null;
+    if (!recorrido.has(numero)) await recorridoVivo(numero).catch(() => null);
+    return recorrido.get(numero) || null;
   }
 
   /* ¿Son fiables las paradas que da TUSSAM ahora? Devuelve { sentido: [paradas] } o null.
@@ -209,7 +205,7 @@
   function recorridoVivo(numero, prioridad = 'alta') {
     if (vivoP.has(numero)) return vivoP.get(numero);
     const p = (async () => {
-      const live = await recorridoLive(numero, { fresco: true, prioridad }).catch(() => null);
+      const live = await recorridoLive(numero, prioridad).catch(() => null);
       if (!live) return null;
       if (!validarVivo(numero, live)) { try { localStorage.removeItem('bussev.live.recw.' + numero); } catch { /* */ } return null; }
       const firma = () => (recorrido.get(numero) || []).map((x) => `${x.sentido}${x.codigo}${x.vivo ? 'v' : ''}`).join();

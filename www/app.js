@@ -17,7 +17,16 @@ function textoError(e, porDefecto = 'Ha fallado algo. Inténtalo otra vez.') {
 window.textoError = textoError;
 
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('bussev.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  get(k, d) {
+    try {
+      const t = localStorage.getItem('bussev.' + k);
+      if (t == null) return d;
+      const v = JSON.parse(t);
+      // Se esperaba una lista o un objeto y hay otra cosa (copia de seguridad dañada): se usa lo de fábrica
+      if (d && typeof d === 'object' && (!v || typeof v !== 'object' || Array.isArray(v) !== Array.isArray(d))) return d;
+      return v;
+    } catch { return d; }
+  },
   set(k, v) { try { localStorage.setItem('bussev.' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } },
 };
 const DEFAULTS = {
@@ -28,12 +37,6 @@ const DEFAULTS = {
   revisarCada: 3, avisosTussam: 'mias', avisosSilencio: true, silencioDesde: '23:00', silencioHasta: '08:00', avisosResumen: true, avisosTarjetas: true, avisosParada: true, avisosLinea: true, saldoURL: '', tiemposServidor: false, fondo: '', vehiculosFiesta: false, avisarVersion: true,
 };
 const settings = { ...DEFAULTS, ...store.get('settings', {}) };
-/* Desde la 2.3.0 ya no existe el Pasaporte de Sevilla: se borran sus viajes, sellos y medallas guardados en el móvil,
-   y los ajustes que usaba. Se hace en cada arranque (cuesta nada) por si una copia de seguridad vieja los devuelve. */
-try {
-  for (const k of Object.keys(localStorage)) if (k.startsWith('bussev.pasaporte')) localStorage.removeItem(k);
-  delete settings.contarViajes; delete settings.contarConAviso;
-} catch { /* sin almacenamiento */ }
 if (!['oscuro', 'claro', 'tema', 'satelite'].includes(settings.mapStyle)) settings.mapStyle = 'tema';
 /* 2.8.0: el mapa sigue al tema (claro con el tema claro). Antes venía «Oscuro» de fábrica, así que se cambia una vez;
    si después eliges «Oscuro» a mano, se respeta. */
@@ -1489,7 +1492,8 @@ const datosNet = {
     const o = window.BUSSEV_OTA;
     if (document.visibilityState !== 'hidden' || !o?.pendiente() || settings.datosInternet === false) return;
     if (!/^#?\/?(favoritas)?$/.test(location.hash) || document.querySelector('.modal-bg')) return;
-    try { if (sessionStorage.getItem('bussev.ota.recargado')) return; sessionStorage.setItem('bussev.ota.recargado', '1'); } catch { return; }
+    // Como mucho cada 6 h: la app puede pasar días abierta de fondo, y si los datos fallaran no se quedaría en bucle
+    try { if (Date.now() - Number(sessionStorage.getItem('bussev.ota.recargado') || 0) < 6 * 3600_000) return; sessionStorage.setItem('bussev.ota.recargado', String(Date.now())); } catch { return; }
     location.reload();
   },
 };
@@ -1973,6 +1977,10 @@ document.addEventListener('resume', () => setVisible(true));
 const REPOSO_MS = 3 * 60_000;
 let ultimoToque = Date.now();
 const despertarHandlers = new Set();
+/* Los adornos de las fiestas (luces, copos…) se paran si llevas un minuto sin tocar la pantalla y siguen al tocarla:
+   mientras se mueven, el móvil no deja de dibujar. Los autobuses y los tiempos no se paran. */
+const ADORNOS_MS = 60_000;
+setInterval(() => { if (appVisible && Date.now() - ultimoToque > ADORNOS_MS) document.documentElement.classList.add('reposo'); }, 10_000);
 const enReposo = () => Date.now() - ultimoToque > REPOSO_MS;
 const ritmoReposo = (ms) => {
   const q = Date.now() - ultimoToque;
@@ -1983,6 +1991,7 @@ for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
   addEventListener(ev, () => {
     const dormida = enReposo();
     ultimoToque = Date.now();
+    document.documentElement.classList.remove('reposo');
     if (dormida && appVisible) for (const h of [...despertarHandlers]) h();
   }, { passive: true, capture: true });
 }
@@ -3505,9 +3514,6 @@ views.linea = (el, numero) => {
         toast(on ? 'Autobuses en directo activados' : 'Autobuses en directo desactivados');
         if (ctl && bm) bm.ready.then(() => { if (!dead) ctl.show(l, sentido); }); else drawTimeline([]);
       };
-      await cargarMapa();   // la librería del mapa se carga ahora, no al abrir la app
-      if (dead) return;
-      bm = createMap($('#l-map', el), SEVILLA, 12);
       /* Nombre en dos líneas: «Camino de los Descubrimientos» y debajo «Torre Sevilla» */
       const partirNombre = (n) => { const m = String(n).match(/^(.*?)\s*\(([^()]+)\)\s*$/); return m ? [m[1], m[2]] : [String(n), '']; };
       const lpp = new Map();   // parada -> líneas que paran (sin esta)
@@ -3541,11 +3547,6 @@ views.linea = (el, numero) => {
           return `<li${sinServ ? ' class="tl-anulada"' : ''}><a href="#parada-${esc(p.codigo)}"><span class="dot${bs.length ? ' bus' : ''}"></span><span class="tl-txt"><b>${esc(nom)}</b>${sinServ ? '<span class="tl-desvio">⚠️ Sin servicio por un desvío</span>' : nuevas.has(p.codigo) ? '<span class="tl-nueva">Parada nueva</span>' : lejos(p) ? '<span class="tl-desvio">⚠️ Puede que ya no pare aquí</span>' : ''}${sub ? `<span class="tl-sub">${esc(sub)}</span>` : ''}${otras.length ? `<span class="tl-lineas">${otras.slice(0, 8).map((n) => badge(etiquetaLinea(n), lineaFor(n)?.color, { sm: true })).join('')}${otras.length > 8 ? `<span class="tl-mas">+${otras.length - 8}</span>` : ''}</span>` : ''}</span><span class="tl-der">${bs.length ? `<span class="bus-tag">${llega}</span>` : ''}<span class="num-tag">Nº ${esc(p.codigo)}</span></span></a></li>`;
         }).join('') || '<li class="board-empty">No hay paradas para este sentido.</li>';
       };
-      if (bm) {
-        addRouteLayers(bm);
-        bm.m.on('click', 'bs-route-stops', (e) => { const c = e.features?.[0]?.properties?.codigo; if (c) location.hash = `parada-${c}`; });
-        ctl = lineController(bm, new MarkerSet(bm), { onStatus: (t, html) => { const n = $('#l-live', el); if (n) { if (html) n.innerHTML = t; else n.textContent = t; } }, onBuses: drawTimeline });
-      }
       const pintarHorarioLinea = () => {
         const stops = ruta[sentido] || [];
         const h = horasHoy(l, sentido);
@@ -3562,7 +3563,6 @@ views.linea = (el, numero) => {
       };
       el.querySelectorAll('[data-s]').forEach((b) => { b.onclick = () => { sentido = Number(b.dataset.s); draw(); pintarDesvio(); }; });
       active.refresh = () => ctl?.live();
-      draw();
       // Desvíos: si esta línea tiene un aviso de TUSSAM, se lee el aviso y se dibuja en el mapa el tramo que no
       // hace, sus paradas sin servicio y la provisional. Si el aviso no dice qué paradas, el recorrido va
       // discontinuo con la pastilla «Posible desvío».
@@ -3586,7 +3586,6 @@ views.linea = (el, numero) => {
           dibujarDesvio(bm, stops, getShape(l.numero, sentido, stops), hay ? desvio : null, marcasDesvio);
         });
       };
-      pintarDesvio();
       avisoListener = pintarDesvio;
       // TUSSAM ha dado otras paradas para esta línea: lista, cabeceras y nº de paradas se ponen al día (el mapa lo hace «ctl»)
       lineaListener = async (e) => {
@@ -3599,6 +3598,17 @@ views.linea = (el, numero) => {
       };
       window.addEventListener('bussev-linea', lineaListener);
       window.addEventListener('bussev-avisos', pintarDesvio);
+      draw();   // la lista de paradas sale ya; el mapa, en cuanto carga su librería
+      await cargarMapa();
+      if (dead) return;
+      bm = createMap($('#l-map', el), SEVILLA, 12);
+      if (bm) {
+        addRouteLayers(bm);
+        bm.m.on('click', 'bs-route-stops', (e) => { const c = e.features?.[0]?.properties?.codigo; if (c) location.hash = `parada-${c}`; });
+        ctl = lineController(bm, new MarkerSet(bm), { onStatus: (t, html) => { const n = $('#l-live', el); if (n) { if (html) n.innerHTML = t; else n.textContent = t; } }, onBuses: drawTimeline });
+      }
+      draw();
+      pintarDesvio();
       window.avisosTussam?.revisar?.().catch(() => null);   // asegura que los avisos estén cargados
     } catch (e) {
       if (dead) return;
@@ -3756,7 +3766,7 @@ views.parada = (el, codigo) => {
     // Si se acaban de ver los tiempos de esta parada (p. ej. vienes de Favoritas), se enseñan al momento
     // mientras llegan los nuevos, en vez de un «Cargando…».
     const previo = tiemposGuardados(codigo, 120000);
-    if (previo) { previo.__at = new Date(previo.cached_at); ultimo = previo; pintarFiltro(); pintar(previo, true); }
+    if (previo) { previo.__at = new Date(previo.cached_at); ultimo = previo; pintarFiltro(); pintar(previo); }
     const cargado = load();
     if (info.latitud && info.longitud) Promise.race([cargado, new Promise((ok) => setTimeout(ok, 1200))]).then(montarMapa);
     await cargado;
@@ -3791,10 +3801,10 @@ views.parada = (el, codigo) => {
       lineasParada.set(codigo, [...sel]);
       vibrar(15);
       pintarFiltro(); paintTools();
-      if (ultimo) pintar(ultimo, true);
+      if (ultimo) pintar(ultimo);
     }; });
   }
-  async function pintar(d, rapido = false) {
+  async function pintar(d) {
     const status = d.upstream_status || 'ok';
     const elegidas = lineasParada.get(codigo);
     const todos = status === 'ok' ? conRecienLlegados(codigo, d.tiempos) : (d.tiempos || []);   // con TUSSAM caído no se inventa nada
@@ -4068,7 +4078,7 @@ const AJ_CORTO = {
   'Revisar al abrir la app': 'Mira el saldo y la caducidad de tus tarjetas.',
   'Avisos de TUSSAM (desvíos, obras, horarios especiales)': 'Te avisa cuando TUSSAM publica un desvío o una obra.',
   '🌙 Silencio de noche': 'Los avisos de noche te llegan por la mañana.',
-  'Copia de seguridad': 'Tus favoritas, tarjetas y ajustes en un archivo.',
+  'Copia de seguridad': 'Tus favoritas, tarjetas, avisos que se repiten y ajustes en un archivo.',
   'Tu servidor: saldo y tiempos (avanzado)': 'Solo si has montado tu propio servidor del saldo.',
   'Pedir también los tiempos a mi servidor': 'Normalmente no funciona: TUSSAM lo bloquea.',
   'Privacidad y seguridad': 'Sin anuncios ni seguimiento: todo se queda en tu móvil.',
@@ -4386,7 +4396,7 @@ views.ajustes = (el, cat) => {
     if ($('#s-imp', el)) $('#s-imp', el).onchange = async (e) => {
       try {
         const d = await copia.importar(e.target.files?.[0]);
-        openModal(`<h2>Recuperar copia</h2><p class="help">Contiene ${d.favs.length} paradas favoritas y ${d.cards.length} tarjetas. Sustituirá lo que tienes ahora en BusSev.</p>
+        openModal(`<h2>Recuperar copia</h2><p class="help">Contiene ${d.favs.length} paradas favoritas, ${d.cards.length} tarjetas${d.repetidos ? ` y ${d.repetidos.length} avisos que se repiten` : ''}. Sustituirá lo que tienes ahora en BusSev.</p>
           <div class="actions"><button class="btn ghost" type="button" id="imp-no">Cancelar</button><button class="btn" type="button" id="imp-ok">Recuperar</button></div>`, (m, close) => {
           $('#imp-no', m).onclick = close;
           $('#imp-ok', m).onclick = () => { copia.aplicar(d); close(); toast('Copia recuperada'); render(); };
@@ -4517,10 +4527,10 @@ async function runSearch() {
     let stops, erratas = false;
     if (isNum) stops = paradas.filter((p) => p.codigo.startsWith(q)).sort((a, b) => (a.codigo === q ? -1 : b.codigo === q ? 1 : a.codigo.length - b.codigo.length || a.codigo.localeCompare(b.codigo)));
     else {
-      const words = nq.split(/\s+/);
+      const words = nq.split(/\s+/), mias = new Map(favs.list().map((f) => [f.codigo, norm(f.alias || '')]));   // se leen una vez, no por cada parada
       // También por el nombre que le diste a tu favorita («Casa», «Trabajo»), y esas primero
-      stops = paradas.filter((p) => { const h = textoBusqueda(p), al = norm(favs.get(p.codigo)?.alias || ''); return words.every((w) => h.includes(w) || al.includes(w)); })
-        .sort((a, b) => Number(!!favs.get(b.codigo)) - Number(!!favs.get(a.codigo)));
+      stops = paradas.filter((p) => { const h = textoBusqueda(p), al = mias.get(p.codigo) || ''; return words.every((w) => h.includes(w) || al.includes(w)); })
+        .sort((a, b) => Number(mias.has(b.codigo)) - Number(mias.has(a.codigo)));
       if (!stops.length && !(window.LUGARES_SEVILLA || []).some((l) => norm(l[1]).includes(nq))) { stops = paradasConErratas(paradas, words); erratas = stops.length > 0; }
     }
     const lines = lineas.filter((l) => norm(l.numero) === nq || norm(l.numero).startsWith(nq) || (!isNum && norm(l.nombre).includes(nq)));

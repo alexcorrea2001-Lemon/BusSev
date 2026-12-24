@@ -122,7 +122,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
         try {
             if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuando, p);
-            } else if (cerca && Build.VERSION.SDK_INT >= 21) {
+            } else if (cerca) {
                 // En los últimos minutos, como un despertador: el móvil no lo retrasa aunque esté en reposo
                 // (con el modo normal, Android puede juntar las alarmas y avisar tarde).
                 Intent abrir = new Intent(c, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -448,7 +448,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
         // Minutos del título: los del último dato de TUSSAM, igual que en la app (y el aviso salta a la vez)
         int segT = x.has("segUlt") ? Math.max(0, x.optInt("segUlt")) : seg;
         min = segT / 60;
-        String titulo = "Línea " + linea + (segT < 60 ? " · está llegando" : " · " + min + " min");
+        String titulo = "Línea " + linea + (segT < 60 ? " · está llegando" : " · " + TussamTiempos.Llegada.minTxt(segT));
         String p1 = x.optBoolean("avisado", false) ? "Avisado" : "Aviso a " + x.optInt("antes", 5) + " min";
         // La barra cubre al menos los últimos 10 min: si pones el aviso con el autobús ya cerca, también se mueve
         int seg0 = Math.max(Math.max(x.optInt("seg0", seg), 600), Math.max(seg, 1));
@@ -465,9 +465,9 @@ public class LlegadaReceiver extends BroadcastReceiver {
                 .setCategory(Notification.CATEGORY_PROGRESS)
                 .setContentIntent(abrirParada(c, x.optString("codigo"), idCuenta(id)));
         b.addAction(0, "Quitar aviso", piQuitar(c, id));   // el modo sensor también lleva botón y sale en la isla
-        if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
+        b.setColor(0xFFD41C2B);
         disenoAviso(c, b, titulo, x.optString("parada"), p1, x.optBoolean("avisado", false), null, 0, prog, llega, min);
-        SensorService.promocionar(b, segT < 60 ? "Llega" : min + " min");
+        SensorService.promocionar(b, segT < 60 ? "Llega" : TussamTiempos.Llegada.minTxt(segT));
         return b.build();
     }
 
@@ -598,7 +598,7 @@ public class LlegadaReceiver extends BroadcastReceiver {
                 .setContentIntent(abrirParada(c, x.optString("codigo"), id))
                 .setCategory(Notification.CATEGORY_ALARM);
         if (Build.VERSION.SDK_INT < 26) { b.setPriority(Notification.PRIORITY_HIGH); b.setDefaults(Notification.DEFAULT_ALL); }
-        if (Build.VERSION.SDK_INT >= 21) b.setColor(0xFFD41C2B);
+        b.setColor(0xFFD41C2B);
         // Se quita sola cuando el autobús ya ha pasado (no se queda puesta todo el viaje)
         if (Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter((long) Math.max(0, min) * MIN + 4 * MIN);
         try { nm.notify(id, b.build()); } catch (SecurityException ignored) { /* sin permiso de notificaciones */ }

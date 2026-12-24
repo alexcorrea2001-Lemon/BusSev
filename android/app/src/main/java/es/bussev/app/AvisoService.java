@@ -173,7 +173,7 @@ public class AvisoService extends Service {
                 .setOngoing(true).setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE);
         if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_MIN);
-        if (Build.VERSION.SDK_INT >= 21) b.setVisibility(Notification.VISIBILITY_SECRET);
+        b.setVisibility(Notification.VISIBILITY_SECRET);
         return b.build();
     }
 

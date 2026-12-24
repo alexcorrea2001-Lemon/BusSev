@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { arrancar } from './humo.mjs';
 
-const a = await arrancar({ ls: { 'bussev.settings': { avisarVersion: false }, 'bussev.favs': [{ codigo: '2', alias: 'Casa' }] } });
+const a = await arrancar({ hoy: '2026-12-15T11:00', ls: { 'bussev.settings': { avisarVersion: false }, 'bussev.favs': [{ codigo: '2', alias: 'Casa' }] } });
 const ev = (c) => a.w.eval(c);
 const J = (c) => JSON.parse(ev(`JSON.stringify(${c})`));
-const y = new Date().getFullYear();
+const y = 2026;
 const anioHoy = () => J(`(store.get('anio', {}) || {})['${y}']`);
 
 // Favoritas: al pintarse la lista, cada favorita cuenta una vez al día

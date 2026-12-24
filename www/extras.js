@@ -1097,7 +1097,7 @@ const copia = {
   crear() {
     const fotos = {};
     for (const c of tarjeta.list()) { const f = tarjeta.foto(c.num); if (f) fotos[c.num] = f; }
-    return { app: 'BusSev', version: 1, fecha: new Date().toISOString(), favs: favs.list(), cards: tarjeta.list(), settings, fotos, anio: window.anio?.copia?.() || {} };
+    return { app: 'BusSev', version: 1, fecha: new Date().toISOString(), favs: favs.list(), cards: tarjeta.list(), repetidos: repetidos.list(), settings, fotos, anio: window.anio?.copia?.() || {} };
   },
   async exportar() {
     const json = JSON.stringify(this.crear());
@@ -1151,9 +1151,13 @@ const copia = {
     for (const [k, v] of Object.entries(S)) {
       if (VALE[k] ? VALE[k](v) : typeof v === 'boolean' && (typeof DEFAULTS[k] === 'boolean' || SI_NO.test(k))) s[k] = v;
     }
+    // Avisos que se repiten (las copias de antes de la 2.8.2 no los llevan: entonces se dejan los que haya)
+    const rep = !Array.isArray(o.repetidos) ? null : o.repetidos.filter((r) => /^\d{1,7}$/.test(r?.codigo) && /^[A-Za-z0-9]{1,8}$/.test(r?.linea) && Number.isInteger(r.hora) && r.hora >= 0 && r.hora < 1440
+      && Number.isInteger(r.antes) && r.antes >= 0 && r.antes <= 60 && Array.isArray(r.dias) && r.dias.length === 7).slice(0, 20)
+      .map((r) => ({ codigo: r.codigo, linea: r.linea, parada: txt(r.parada, 100), destino: txt(r.destino, 60), antes: r.antes, hora: r.hora, dias: r.dias.map((x) => x === true) }));
     const fotos = {};
     for (const [k, v] of Object.entries(o.fotos || {})) if (/^\d{12}$/.test(k) && typeof v === 'string' && v.length < 900_000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(v)) fotos[k] = v;
-    return { favs: fv, cards, settings: s, fotos, anio: o.anio && typeof o.anio === 'object' ? o.anio : null };
+    return { favs: fv, cards, repetidos: rep, settings: s, fotos, anio: o.anio && typeof o.anio === 'object' ? o.anio : null };
   },
   importar(file) {
     return new Promise((resolve, reject) => {
@@ -1164,12 +1168,17 @@ const copia = {
       r.readAsText(file);
     });
   },
-  aplicar(d) {
+  async aplicar(d) {
     store.set('favs', d.favs);
     store.set('cards', d.cards);
     for (const [k, v] of Object.entries(d.fotos)) tarjeta.setFoto(k, v);
     Object.assign(settings, d.settings); saveSettings(); applyTheme();
     if (d.anio) window.anio?.restaurar?.(d.anio);
+    // Los avisos que se repiten los guarda también Android: se quitan los de ahora y se vuelven a poner los de la copia
+    if (d.repetidos && plugin('BusSevViaje')) {
+      for (const r of repetidos.list()) await repetidos.quitar(r.id);
+      for (const r of d.repetidos) await repetidos.poner(r).catch(() => null);
+    }
   },
 };
 

@@ -1,7 +1,7 @@
 // Prueba de humo: arranca la app entera en un navegador simulado (jsdom), con TUSSAM y el mapa simulados.
 import fs from 'node:fs'; import vm from 'node:vm'; import { JSDOM, VirtualConsole } from 'jsdom';
 const R = process.argv[2] + 'www/';
-export async function arrancar({ hash = '#favoritas', ls = {}, reduce = false, lento = 0, red = null, capacitor = null, version = null } = {}) {
+export async function arrancar({ hoy = null, hash = '#favoritas', ls = {}, reduce = false, lento = 0, red = null, capacitor = null, version = null } = {}) {
   const errores = [], peticiones = [];
   const vc = new VirtualConsole(); vc.on('jsdomError', (e) => errores.push('jsdom: ' + (e.detail?.stack || e.message))); vc.on('error', (m) => errores.push('console.error: ' + m));
   const html = fs.readFileSync(R + 'index.html', 'utf8').replace(/<script[^>]*src=[^>]*><\/script>/g, '').replace(/<link[^>]*>/g, '');
@@ -32,6 +32,9 @@ export async function arrancar({ hash = '#favoritas', ls = {}, reduce = false, l
     return resp('', 404);
   };
   if (capacitor) w.Capacitor = capacitor;
+  // «hoy»: la app cree que es ese día (el reloj sigue corriendo). Para las pruebas que dependen de la fecha: si no, fallan
+  // solo en Navidad, en enero… y ese día no se publican ni la app ni los datos (pasó el 24-12-2026)
+  if (hoy) w.eval(`{ const D0 = Date, mas = new D0(${JSON.stringify(hoy)}).getTime() - D0.now(); class D extends D0 { constructor(...x) { x.length ? super(...x) : super(D0.now() + mas); } static now() { return D0.now() + mas; } } globalThis.Date = D; }`);
   w.BUSSEV_TUSSAM = { clientId: 'x', clientSecret: 'y', user: 'u', pass: 'p' };
   w.addEventListener('error', (e) => errores.push('error: ' + (e.error?.stack || e.message)));
   w.addEventListener('unhandledrejection', (e) => errores.push('promesa: ' + (e.reason?.stack || e.reason)));

@@ -10,9 +10,10 @@ const DETALLE_VALE = 6 * 3600_000;        // el detalle de un aviso se guarda 6 
 const MAX_HTML = 2_000_000;
 
 window.avisosTussam = (() => {
+  let leidos;   // la lista se pregunta por cada línea de cada parada: se lee del móvil una sola vez
   const st = {
-    get datos() { return store.get('tussam.avisos', null); },      // { at, lista:[{id,titulo,seccion,lineas}] }
-    set datos(v) { store.set('tussam.avisos', v); },
+    get datos() { return leidos === undefined ? (leidos = store.get('tussam.avisos', null)) : leidos; },      // { at, lista:[{id,titulo,seccion,lineas}] }
+    set datos(v) { leidos = v; store.set('tussam.avisos', v); },
     get vistos() { return new Set(store.get('tussam.vistos', [])); },
     set vistos(s) { store.set('tussam.vistos', [...s].slice(-200)); },
   };

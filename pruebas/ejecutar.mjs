@@ -31,6 +31,7 @@ const PRUEBAS = [
   ['«Acaba de llegar» (autobús que desaparece al llegar)', 'node', ['acaba.mjs']],
   ['Autobuses en directo: dibujados donde están', 'node', ['buses-mapa.mjs']],
   ['Retoques de las pantallas (2.8.0)', 'node', ['retoques.mjs']],
+  ['Con prisas y con datos viejos', 'node', ['prisas.mjs']],
   ['Desvíos por obras en el mapa de la línea', 'node', ['desvio-trazado.mjs']],
   ['Línea con desvío o ruta nueva: lista, mapa y autobuses', 'node', ['linea-cambiada.mjs']],
   ['Actualizar pide tiempos nuevos', 'node', ['refresco-real.mjs']],
